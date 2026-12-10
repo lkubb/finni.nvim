@@ -437,7 +437,7 @@ function ActiveSession:detach(reason, opts)
     end
     self:autosave(autosave_opts, true)
   end
-  vim.api.nvim_del_augroup_by_id(self._aug)
+  pcall(vim.api.nvim_del_augroup_by_id, self._aug)
   if opts.reset then
     if self.tab_scoped then
       ---@cast self ActiveSession<Session.TabTarget>
