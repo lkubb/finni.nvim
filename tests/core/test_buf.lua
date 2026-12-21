@@ -419,6 +419,27 @@ T["restore"]["schedules restoration on bufenter"] = function()
   ok(child.api.nvim_buf_get_var(bufnr, "finni_ctx").initialized)
 end
 
+T["restore"]["tolerates modeline errors during bufload"] = function()
+  -- Modeline processing runs inside bufload and is not an autocmd, so `'eventignore'`
+  -- does not suppress its errors. nvim parses the trailing `#}` as an option name (E518).
+  local tmp = vim.fn.tempname() .. ".jinja"
+  vim.fn.writefile({ "{#- vim: ft=jinja #}", "some content" }, tmp)
+  local ss = get_snapshot_data()
+  local b = ss.buffers[1] ---@cast b -?
+  b.name = tmp
+  local bufnr = buf.restore(b, ss)
+  some(child.filter_log({ level = "error", pattern = "Failed to load buffer" }))
+  -- The file is read before modelines are processed, so the buffer is loaded
+  -- and scheduled for completion regardless.
+  ok(child.api.nvim_buf_is_loaded(bufnr))
+  local autocmds = child.api.nvim_get_autocmds({
+    buffer = bufnr,
+    event = "BufEnter",
+    group = "FinniBufferRestore",
+  })
+  eq(#autocmds, 1)
+end
+
 -- If we reload the buffer before the VeryLazy has finished, some plugins
 -- might be broken.
 T["restore"]["does not trigger :edit before lazy.nvim VeryLazy event is done"] = function()

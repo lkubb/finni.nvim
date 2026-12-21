@@ -609,7 +609,14 @@ function M.restore(snapshot, opts, snapshot_ctx)
             scheduled_cnt = scheduled_cnt + 1
           end
         else
-          last_bufnr = Buf.restore(buf, snapshot, snapshot_ctx.state_dir)
+          -- Tolerate single failing buffers instead of aborting the whole restoration
+          last_bufnr = util.try_log(
+            Buf.restore,
+            { "Failed to restore buffer %s: %s", buf.name },
+            buf,
+            snapshot,
+            snapshot_ctx.state_dir
+          ) or last_bufnr
         end
         -- TODO: Restore buffer preview cursor
         -- Cannot restore m" here because unsaved restoration can increase

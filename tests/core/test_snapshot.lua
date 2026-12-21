@@ -87,4 +87,25 @@ T["Basic snapshot works"] = function()
   end)
 end
 
+T["Restore survives buffers with unparsable modelines"] = function()
+  -- Modeline processing runs inside bufload and is not an autocmd, so `'eventignore'`
+  -- does not suppress its errors (here E518: nvim parses `#}` as an option name).
+  -- A single broken buffer must not abort the whole restoration.
+  local tmp = vim.fn.tempname() .. ".jinja"
+  vim.fn.writefile({ "some content" }, tmp)
+  child.cmd("edit " .. vim.fn.fnameescape(tmp) .. " | split .gitignore")
+  local ss = child.get_snapshot()
+  eq(#ss:wins(), 2)
+
+  child.restart()
+  vim.fn.writefile({ "{#- vim: ft=jinja #}", "some content" }, tmp)
+  snapshot.restore(ss)
+  some(child.filter_log({ level = "error", pattern = "Failed to load buffer" }))
+
+  local restored = child.get_snapshot()
+  eq(#restored:wins(), 2)
+  restored:buf("%.jinja$")
+  restored:buf("gitignore")
+end
+
 return T

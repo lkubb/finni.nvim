@@ -694,12 +694,20 @@ function M.restore(buf, snapshot, state_dir)
     vim.bo[ctx.bufnr].buftype = "help"
   end
   if buf.loaded then
-    vim.fn.bufload(ctx.bufnr)
-    ctx.restore_last_pos = true
-    ctx.snapshot_data = buf -- this can be a large table when changelists are stored, problem?
-    -- FIXME: All autocmds are added to the same, global augroup. When detaching a session with reset,
-    --        the corresponding aucmds (and maybe Finni context) should likely be cleared though.
-    plan_restore(ctx, buf, snapshot)
+    -- Modeline processing runs inside bufload and is not an autocmd, so `'eventignore'`
+    -- does not suppress its errors (e.g. E518 for a modeline nvim cannot parse).
+    -- A modeline error leaves the buffer loaded regardless since the file has been read already.
+    util.try_log(vim.fn.bufload, { "Failed to load buffer %s: %s", ctx }, ctx.bufnr)
+    if vim.api.nvim_buf_is_loaded(ctx.bufnr) then
+      ctx.restore_last_pos = true
+      ctx.snapshot_data = buf -- this can be a large table when changelists are stored, problem?
+      -- FIXME: All autocmds are added to the same, global augroup. When detaching a session with reset,
+      --        the corresponding aucmds (and maybe Finni context) should likely be cleared though.
+      plan_restore(ctx, buf, snapshot)
+    else
+      -- Without a loaded buffer, there's nothing to complete via re-:edit.
+      ctx.initialized = true
+    end
   end
   ctx.last_buffer_pos = buf.last_pos
   util.opts.restore_buf(ctx.bufnr, buf.options)
