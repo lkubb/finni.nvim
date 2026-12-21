@@ -135,6 +135,18 @@ function M.get(name)
       name
     )
   end
+  -- `require` returns `true` for modules that don't return anything.
+  -- Guard against non-table returns, otherwise a single broken extension
+  -- crashes every save/load.
+  if type(ext) ~= "table" then
+    log.error(
+      "Extension `%s` did not return a module table (got type `%s`), skipping it. "
+        .. "Ensure the extension module ends with `return M`",
+      name,
+      type(ext)
+    )
+    return
+  end
   ---@cast ext -string
   if ext.config then
     local ok, err = pcall(ext.config, Config.extensions[name])

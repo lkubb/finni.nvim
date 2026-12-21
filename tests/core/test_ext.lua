@@ -163,6 +163,33 @@ T["get() does not crash when loading ext errors"] = function()
   some(log)
 end
 
+T["get() does not crash when ext does not return a module table"] = function()
+  -- `require` returns `true` for modules that don't return anything (e.g. a missing `return M`)
+  local res, log = child.with(
+    {
+      init = {
+        init_ext,
+        "local M = {}",
+      },
+    },
+    ---@return finni.core.Extension?
+    ---@return finni.log.Line[]
+    function(chld)
+      local res = chld.lua_func(function() ---@diagnostic disable-line: redefined-local
+        return require("finni.core.ext").get("testext")
+      end)
+      local log = chld.filter_log({ ---@diagnostic disable-line: redefined-local
+        level = "error",
+        pattern = "Extension `testext` did not return a module table %(got type `boolean`%)",
+      })
+      ---@diagnostic disable-next-line: redundant-return-value
+      return res, log
+    end
+  )
+  eq(res, nil)
+  some(log)
+end
+
 T["get() does not crash when ext.config() errors"] = function()
   local res, log = child.with(
     {
