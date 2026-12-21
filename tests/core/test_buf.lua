@@ -521,6 +521,90 @@ T["restore_soon"]["calls callback"] = function()
   ok(child.g.restore_soon_callback)
 end
 
+T["cancel_scheduled"] = MiniTest.new_set()
+
+T["cancel_scheduled"]["cancels armed timers"] = function()
+  local ss = get_snapshot_data()
+  local b = ss.buffers[1] ---@cast b -?
+  buf.restore_soon(b, ss, nil, { timeout = 50 })
+  buf.cancel_scheduled()
+  vim.uv.sleep(100)
+  none(child.filter_bufs(vim.pesc(b.name)))
+  none(child.filter_log({ level = "error" }))
+end
+
+T["cancel_scheduled"]["cancels CursorHold autocmds"] = function()
+  child.go.eventignore = "CursorHold,CursorHoldI"
+  local ss = get_snapshot_data()
+  local b = ss.buffers[1] ---@cast b -?
+  buf.restore_soon(b, ss, nil, { timeout = 9999 })
+  local restore_aucmds = function()
+    return vim.tbl_filter(function(aucmd)
+      return (aucmd.desc or ""):find("Finni: Restore buffer", nil, true) ~= nil
+    end, child.api.nvim_get_autocmds({ event = { "CursorHold", "CursorHoldI" } }))
+  end
+  some(restore_aucmds())
+  buf.cancel_scheduled()
+  none(restore_aucmds())
+  child.go.eventignore = ""
+  child.api.nvim_exec_autocmds("CursorHold", {})
+  none(child.filter_bufs(vim.pesc(b.name)))
+end
+
+T["cancel_scheduled"]["latches an already queued timer callback"] = function()
+  local ss = get_snapshot_data()
+  local b = ss.buffers[1] ---@cast b -?
+  child.lua_func(function(b, ss) ---@diagnostic disable-line: redefined-local
+    local buf = require("finni.core.buf") ---@diagnostic disable-line: redefined-local
+    ---@diagnostic disable-next-line: param-type-mismatch
+    buf.restore_soon(b, ss, nil, { timeout = 1 })
+    -- Pump fast (luv) events only: the timer fires and queues its vim.schedule
+    -- callback, but the deferred queue is not processed until this call returns.
+    vim.wait(20, nil, 5, true)
+    buf.cancel_scheduled()
+  end, b, ss)
+  vim.uv.sleep(20)
+  child.poke_eventloop()
+  none(child.filter_bufs(vim.pesc(b.name)))
+  none(child.filter_log({ level = "error" }))
+end
+
+T["cancel_scheduled"]["only cancels passed buffers and cleans up name keys"] = function()
+  child.go.eventignore = "CursorHold,CursorHoldI"
+  local ss = get_snapshot_data()
+  local b1 = ss.buffers[1] ---@cast b1 -?
+  b1.options.shiftwidth = 42
+  local b2 = vim.deepcopy(b1)
+  b2.name = vim.fs.joinpath(vim.fn.getcwd(-1, -1), "Makefile")
+  b2.uuid = "second-buf-uuid"
+  buf.restore_soon(b1, ss, nil, { timeout = 9999 })
+  buf.restore_soon(b2, ss, nil, { timeout = 9999 })
+  buf.cancel_scheduled({ [b1.uuid] = true })
+  child.go.eventignore = ""
+  child.api.nvim_exec_autocmds("CursorHold", {})
+  none(child.filter_bufs(vim.pesc(b1.name)))
+  some(child.filter_bufs(vim.pesc(b2.name)))
+  -- The name key must be gone as well, otherwise buf.added would fire the stale closure
+  buf.added(b1.name, b1.uuid)
+  local bufs = child.filter_bufs(vim.pesc(b1.name))
+  some(bufs) -- buf.added creates the buffer itself
+  ne(child.api.nvim_get_option_value("shiftwidth", { buf = bufs[1].bufnr }), 42)
+end
+
+T["cancel_scheduled"]["does not invoke the callback"] = function()
+  local ss = get_snapshot_data()
+  local b = ss.buffers[1] ---@cast b -?
+  buf.restore_soon(b, ss, nil, {
+    timeout = 50,
+    callback = function()
+      vim.g.restore_soon_callback = true
+    end,
+  })
+  buf.cancel_scheduled()
+  vim.uv.sleep(100)
+  eq(child.g.restore_soon_callback, vim.NIL)
+end
+
 T["restore_soon"]["does not allow overwriting once scheduled"] = function()
   child.go.eventignore = "CursorHold,CursorHoldI"
   local ss = get_snapshot_data()

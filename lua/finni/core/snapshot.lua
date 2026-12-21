@@ -12,12 +12,22 @@ local M = {}
 ---@namespace finni.core.snapshot
 ---@using finni.core
 
-local _is_loading = false
+--- Per-load state. Deferred buffer restorations are associated with the load
+--- that scheduled them, otherwise stale ones could corrupt a later load's state.
+---@class snapshot.LoadState
+---@field id integer Monotonic load generation
+---@field scheduled_bufs table<BufUUID, true?> This load's deferred buffers that have not been restored yet
+
+---@type snapshot.LoadState?
+local current_load
+local load_count = 0
+---@type uv.uv_timer_t?
+local edit_timer
 
 --- Returns true if a session is currently being restored.
 ---@return boolean is_loading
 function M.is_loading()
-  return _is_loading
+  return current_load ~= nil
 end
 
 --- Decide whether to include a buffer.
@@ -413,7 +423,7 @@ end
 ---@return Snapshot? snapshot Snapshot data
 ---@return BufContext[] included_bufs List of included buffers
 function M.create(target_tabpage, opts, snapshot_ctx)
-  if _is_loading then
+  if M.is_loading() then
     log.warn("Save triggered while still loading session. Skipping save.")
     return nil, {}
   end
@@ -431,7 +441,7 @@ end
 ---@return Snapshot? snapshot Snapshot data
 ---@return BufContext[] included_bufs List of included buffers
 function M.save_as(name, opts, target_tabpage, session_file, state_dir, context_dir)
-  if _is_loading then
+  if M.is_loading() then
     log.warn("Save triggered while still loading session. Skipping save.")
     return nil, {}
   end
@@ -494,10 +504,21 @@ function M.restore(snapshot, opts, snapshot_ctx)
       return v
     end) ---@type boolean
 
-  _is_loading = true
   -- Keep track of buffers that are not restored immediately so we know
-  -- when snapshot restoration has finished completely.
-  local scheduled_bufs = {} ---@type table<BufUUID, true?>
+  -- when snapshot restoration has finished completely. Associating them with
+  -- this specific load allows pending ones from a superseded load to be
+  -- recognized as stale (and cancelled where possible).
+  load_count = load_count + 1
+  local this_load = { id = load_count, scheduled_bufs = {} } ---@type snapshot.LoadState
+  current_load = this_load
+  -- Stop the previous load's re-:edit pump, it references outdated windows
+  if edit_timer then
+    edit_timer:stop()
+    if not edit_timer:is_closing() then
+      edit_timer:close()
+    end
+    edit_timer = nil
+  end
 
   util.try_err_finally(function()
     local layout = require("finni.core.layout")
@@ -577,9 +598,19 @@ function M.restore(snapshot, opts, snapshot_ctx)
       --- Called when a scheduled buffer has been restored.
       ---@param buf Snapshot.BufData
       local function bufrestored(buf)
-        scheduled_bufs[buf.uuid] = nil
-        log.trace("Restored deferred buf: %s\nRemaining:%s", buf.uuid, scheduled_bufs)
-        if vim.tbl_isempty(scheduled_bufs) then
+        this_load.scheduled_bufs[buf.uuid] = nil
+        log.trace("Restored deferred buf: %s\nRemaining:%s", buf.uuid, this_load.scheduled_bufs)
+        if current_load ~= this_load then
+          -- A newer load superseded this one (or it crashed). Never touch the
+          -- global load state or fire the completion hook with this outdated snapshot.
+          log.debug(
+            "Deferred buf %s belonged to superseded load #%s, skipping completion",
+            buf.uuid,
+            this_load.id
+          )
+          return
+        end
+        if vim.tbl_isempty(this_load.scheduled_bufs) then
           util.opts.with(
             { eventignore = "all", shortmess = "aAF" },
             Ext.call,
@@ -587,7 +618,7 @@ function M.restore(snapshot, opts, snapshot_ctx)
             snapshot,
             false
           )
-          _is_loading = false
+          current_load = nil
           log.trace("Finished loading snapshot")
         end
       end
@@ -605,7 +636,7 @@ function M.restore(snapshot, opts, snapshot_ctx)
             { timeout = timeout + scheduled_cnt * 30, callback = bufrestored }
           )
           if restore_it then
-            scheduled_bufs[buf.uuid] = true
+            this_load.scheduled_bufs[buf.uuid] = true
             scheduled_cnt = scheduled_cnt + 1
           end
         else
@@ -702,9 +733,17 @@ function M.restore(snapshot, opts, snapshot_ctx)
     end)
   end, function(_)
     -- If the above logic errors, ensure we're not stuck at loading.
+    -- Cancel only THIS load's pending deferred restores, entries belonging
+    -- to a coexisting load must survive.
     -- Consider resetting everything to how it was before?
-    -- Are there resources to reset, e.g. timers/autocmds for buffer restore?
-    _is_loading = false
+    util.try_log(
+      Buf.cancel_scheduled,
+      { "Failed to cancel scheduled restores: %s" },
+      this_load.scheduled_bufs
+    )
+    if current_load == this_load then
+      current_load = nil
+    end
   end)
 
   -- Trigger the BufEnter event manually for the current buffer.
@@ -713,8 +752,8 @@ function M.restore(snapshot, opts, snapshot_ctx)
   local curbuf = vim.api.nvim_get_current_buf()
   vim.api.nvim_exec_autocmds("BufEnter", { buffer = curbuf })
 
-  if vim.tbl_isempty(scheduled_bufs) then
-    _is_loading = false
+  if current_load == this_load and vim.tbl_isempty(this_load.scheduled_bufs) then
+    current_load = nil
     log.trace("Finished loading snapshot")
   end
 
@@ -744,18 +783,20 @@ function M.restore(snapshot, opts, snapshot_ctx)
 
   -- Use a timer to rapidly execute autocmds for unfocused buffers/windows
   -- while not blocking the UI any longer than necessary.
-  local edit_timer = vim.uv.new_timer()
-  assert(edit_timer)
+  -- Keep a local alias: the module-level edit_timer is reassigned by the next
+  -- load (which stops the previous timer), this callback must only stop its own.
+  local timer = assert(vim.uv.new_timer())
+  edit_timer = timer
   local edited_bufs = { [curbuf] = true } ---@type table<BufNr, true?>
   -- Need to do this very fast (before LSP load) or quite slowly,
   -- otherwise some LSPs might be confused (basedpyright complained about "redundant open text document command").
   -- I noticed that not deferring the first iteration can interfere with some
   -- plugins in the initially focused buffer (loading with focus on a quickfix
   -- buffer + quicker.nvim and setting start to 0 caused an infinite loop)
-  edit_timer:start(10, 1, function()
+  timer:start(10, 1, function()
     local win = all_restored_wins:next()
     if not win then
-      edit_timer:stop()
+      timer:stop()
       return
     end
     vim.schedule(function()

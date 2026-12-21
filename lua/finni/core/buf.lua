@@ -34,7 +34,8 @@ local IGNORE_LOCAL_MARKS = {
 
 --- Keep track of bufs by name/uuid that are referenced in a snapshot,
 --- but not restored yet. Useful to force-restore them earlier if necessary.
----@type table<BufUUID|string, [fun(), integer, uv.uv_timer_t]?>
+--- Entries are `[restore_it, aucmd_id, timer, cancel]`.
+---@type table<BufUUID|string, [fun(), integer, uv.uv_timer_t, fun()]?>
 local scheduled_restores = {}
 
 --- Generate a UUID for a buffer.
@@ -739,6 +740,14 @@ function M.restore_soon(buf, snapshot, state_dir, opts)
   end
   opts = opts or {}
   local restore_triggered = false
+  --- Makes an already queued restore_it a no-op via the restore_triggered latch.
+  --- Note that stopping the timer is insufficient since the timer callback
+  --- could have been scheduled on the event loop already.
+  local function cancel()
+    restore_triggered = true
+    scheduled_restores[buf.uuid] = nil
+    scheduled_restores[buf.name] = nil
+  end
   local function restore_it()
     if restore_triggered then
       return
@@ -764,11 +773,38 @@ function M.restore_soon(buf, snapshot, state_dir, opts)
   -- which is suboptimal, especially since it causes autosave warnings because the session
   -- is still loading. Cap restoration to <timeout>.
   local timer = vim.defer_fn(restore_it, opts.timeout or 1000) ---@type uv.uv_timer_t
-  scheduled_restores[buf.uuid] = { restore_it, aucmd_id, timer }
+  scheduled_restores[buf.uuid] = { restore_it, aucmd_id, timer, cancel }
   if buf.name ~= "" then
-    scheduled_restores[buf.name] = { restore_it, aucmd_id, timer }
+    scheduled_restores[buf.name] = { restore_it, aucmd_id, timer, cancel }
   end
   return restore_it
+end
+
+--- Cancel pending deferred buffer restorations (timers + `CursorHold[I]` autocmds).
+--- Prevents scheduled restorations of a previous session load from firing after
+--- their buffers have been wiped, which would resurrect them with stale snapshot data.
+---@param only? table<BufUUID, true?> #
+---   Restrict cancellation to these buffer UUIDs. Cancels all scheduled restores if unset.
+function M.cancel_scheduled(only)
+  -- Entries are keyed by both UUID and name, ensure each is only processed once
+  local seen = {} ---@type table<table, true?>
+  for key, entry in pairs(scheduled_restores) do
+    if (not only or only[key]) and not seen[entry] then
+      seen[entry] = true
+      log.debug("Cancelling scheduled restoration of buf `%s`", key)
+      entry[4]() -- latches restore_it and removes both table keys
+      if not entry[3]:is_closing() then
+        entry[3]:stop()
+        entry[3]:close()
+      end
+      -- The once=true autocmd might have consumed itself already
+      util.try_log(vim.api.nvim_del_autocmd, {
+        [1] = "Failed to delete scheduled restore autocmd for `%s`: %s",
+        [2] = key,
+        level = "trace",
+      }, entry[2])
+    end
+  end
 end
 
 --- Remove previously saved buffers and their undo history when they are

@@ -708,6 +708,9 @@ end
 
 --- Force-close all tabs, windows and unload all buffers.
 function M.close_everything()
+  -- Any pending deferred restores reference buffers we are about to wipe.
+  -- Firing later would resurrect them with stale snapshot data.
+  Buf.cancel_scheduled()
   local is_floating_win = vim.api.nvim_win_get_config(0).relative ~= "" ---@type boolean
   if is_floating_win then
     -- Go to the first window, which will not be floating

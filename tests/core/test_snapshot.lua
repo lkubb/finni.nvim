@@ -108,4 +108,79 @@ T["Restore survives buffers with unparsable modelines"] = function()
   restored:buf("gitignore")
 end
 
+--- Create files for and setup a child state with one visible and one hidden (listed, loaded) buffer.
+---@param suffix string Unique suffix for the created temp files
+---@return string visible
+---@return string hidden
+local function setup_hidden_buf_state(suffix)
+  local visible = vim.fn.tempname() .. suffix .. "_visible.txt"
+  local hidden = vim.fn.tempname() .. suffix .. "_hidden.txt"
+  vim.fn.writefile({ "content of " .. visible }, visible)
+  vim.fn.writefile({ "content of " .. hidden }, hidden)
+  child.lua_func(function(vis, hid) ---@diagnostic disable-line: redefined-local
+    vim.cmd.edit(vis)
+    vim.cmd.badd(hid)
+    vim.fn.bufload(vim.fn.bufadd(hid))
+  end, visible, hidden)
+  return visible, hidden
+end
+
+T["Superseding a load cancels stale deferred restores"] = function()
+  -- Deferred (hidden buffer) restores of a previous load must not fire after a newer
+  -- load has started: they would resurrect wiped buffers with stale snapshot data
+  -- and reset the loading state mid-restoration (allowing autosave to overwrite the
+  -- session file with a half-restored layout).
+  local file_a, file_x = setup_hidden_buf_state("a")
+  local ss_a = child.get_snapshot()
+  eq(ss_a:buf(vim.pesc(file_x)).in_win, false)
+  child.cmd("%bwipeout!")
+  local file_b, file_y = setup_hidden_buf_state("b")
+  local ss_b = child.get_snapshot()
+
+  child.restart()
+  -- Ensure only the scheduled timers can trigger deferred restores
+  child.go.eventignore = "CursorHold,CursorHoldI"
+  snapshot.restore(ss_a, { reset = true })
+  snapshot.restore(ss_b, { reset = true })
+  -- B's hidden buffer is still pending
+  ok(snapshot.is_loading())
+  child.wait(function()
+    return not snapshot.is_loading()
+  end, 2000, "Timeout waiting for snapshot restoration to finish")
+  -- Wait past A's original restore_soon timeout
+  vim.uv.sleep(700)
+  child.poke_eventloop()
+  none(child.filter_bufs(vim.pesc(file_a)))
+  none(child.filter_bufs(vim.pesc(file_x)))
+  some(child.filter_bufs(vim.pesc(file_b)))
+  some(child.filter_bufs(vim.pesc(file_y)))
+  none(child.filter_log({ level = "error" }))
+end
+
+T["Failing restore cancels its scheduled restores"] = function()
+  local _, file_x = setup_hidden_buf_state("err")
+  local ss = child.get_snapshot()
+  eq(ss:buf(vim.pesc(file_x)).in_win, false)
+
+  child.restart()
+  child.go.eventignore = "CursorHold,CursorHoldI"
+  -- The tcd call during restoration runs after hidden buffers have been scheduled
+  ss:tab().cwd = "/nonexistent/finni-test-dir"
+  local restored = pcall(snapshot.restore, ss, { reset = true })
+  no(restored)
+  no(snapshot.is_loading())
+  -- Wait past the restore_soon timeout, the cancelled buffer must not appear
+  vim.uv.sleep(700)
+  child.poke_eventloop()
+  none(child.filter_bufs(vim.pesc(file_x)))
+  -- A subsequent clean load works without scheduling conflicts
+  ss:tab().cwd = nil
+  snapshot.restore(ss, { reset = true })
+  child.wait(function()
+    return not snapshot.is_loading()
+  end, 2000, "Timeout waiting for snapshot restoration to finish")
+  some(child.filter_bufs(vim.pesc(file_x)))
+  none(child.filter_log({ level = "error", pattern = "twice" }))
+end
+
 return T
