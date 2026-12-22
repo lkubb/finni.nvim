@@ -139,7 +139,7 @@ end
 
 --- Load or delete existing manual sessions.
 function TeleFinni:manual_picker()
-  local opts = vim.tbl_deep_extend("force", self.raw.default, self.raw.manual)
+  local opts = self:resolve_opts("manual")
   return pickers
     .new(opts, {
       prompt_title = "Finni Manual Sessions",
@@ -200,7 +200,7 @@ end
 
 --- Inspect or delete existing projects. Select project to manage/load its autosessions.
 function TeleFinni:project_picker()
-  local opts = vim.tbl_deep_extend("force", self.raw.default, self.raw.project)
+  local opts = self:resolve_opts("project")
   return pickers
     .new(opts, {
       prompt_title = "Finni Autosession Projects",
