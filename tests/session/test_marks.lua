@@ -61,6 +61,27 @@ T["local_marks"] = function()
   eq(child.api.nvim_buf_get_mark(0, "y"), { 0, 0 })
 end
 
+T["global_marks restore does not wipe numbered marks"] = function()
+  child.cmd("edit LICENSE")
+  child.api.nvim_buf_set_mark(0, "M", 4, 2, {})
+  sess.save("test_session", { global_marks = true })
+  -- Numbered marks are nvim's own exit-position history ('0 = position at last
+  -- exit, shifted on every quit). They are intentionally never saved in a
+  -- session, so the restore cleanup must leave them alone.
+  -- Inject one via shada (like nvim itself does at startup), which makes it
+  -- file-based and thus unaffected by the buffer wipe of the reset load.
+  child.lua_func(function()
+    local shada = require("finni.util.shada").new()
+    shada:add_gmark("5", vim.fn.fnamemodify("Makefile", ":p"), 6, 1)
+    shada:read()
+  end)
+  local mark = child.api.nvim_get_mark("5", {})
+  eq({ mark[1], mark[2] }, { 6, 1 })
+  sess.load("test_session")
+  mark = child.api.nvim_get_mark("5", {})
+  eq({ mark[1], mark[2] }, { 6, 1 })
+end
+
 T["global_marks enabled via config are persisted"] = function()
   child.with({ config = { session = { global_marks = true } } }, function(chld)
     chld.cmd("edit LICENSE")

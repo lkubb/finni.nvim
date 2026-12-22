@@ -574,7 +574,9 @@ function M.restore(snapshot, opts, snapshot_ctx)
               return mark.mark:sub(2, 2)
             end)
             :filter(function(name)
-              return not snapshot.global.marks[name]
+              -- Numbered marks (0-9) are nvim's own exit-position history and are
+              -- intentionally never saved (see get_global_marks), leave them alone
+              return not snapshot.global.marks[name] and not name:find("%d")
             end)
             :each(vim.api.nvim_del_mark)
         end, { "Failed to reset global marks: %s" })
