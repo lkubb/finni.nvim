@@ -39,4 +39,50 @@ T["kwargs don't shift into positional arguments"] = function()
   eq(calls[3], { n = 2, "mysess", {} })
 end
 
+---@param arglead string
+---@param line string
+---@return string[]
+local function complete(arglead, line)
+  return child.lua_func(function(a, l)
+    return require("finni.cli").complete(a, l)
+  end, arglead, line) or {}
+end
+
+T["completion"] = MiniTest.new_set()
+
+T["completion"]["filters subcommands by arglead"] = function()
+  eq(complete("l", "Finni l"), { "list", "list_projects", "load", "log" })
+  eq(complete("stop", "Finni stop"), { "stop" })
+end
+
+T["completion"]["lists all subcommands after the command"] = function()
+  local matches = complete("", "Finni ")
+  eq(#matches, 13)
+  ex.contains(matches, "load", "save", "detach")
+end
+
+T["completion"]["filters kwargs by arglead"] = function()
+  eq(complete("att", "Finni save att"), { "attach=false", "attach=true" })
+  eq(complete("attach=t", "Finni save attach=t"), { "attach=true" })
+end
+
+T["completion"]["excludes kwargs that are already present"] = function()
+  local matches = complete("", "Finni save attach=true ")
+  some(matches)
+  for _, m in ipairs(matches) do
+    no(vim.startswith(m, "attach="))
+  end
+  ex.contains(matches, "reset=true", "notify=false")
+end
+
+T["completion"]["withholds kwargs until required positionals are given"] = function()
+  eq(complete("", "Finni load "), {})
+  eq(complete("att", "Finni load att"), {})
+  eq(complete("att", "Finni load mysess att"), { "attach=false", "attach=true" })
+end
+
+T["completion"]["returns nothing for unknown subcommands"] = function()
+  eq(complete("", "Finni bogus "), {})
+end
+
 return T

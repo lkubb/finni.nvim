@@ -150,10 +150,15 @@ local function parse_args(args, skip)
     end)
 end
 
+---@param arglead string
+---@param line string
 ---@return string[]
-function M.complete(_, line)
+function M.complete(arglead, line)
   local words = vim.split(line, "%s+", { trimempty = true })
-  local current_arg_finished = line:sub(-1) == " "
+  if arglead ~= "" then
+    -- The argument currently being completed must not count as already present
+    words[#words] = nil
+  end
   local n = #words
 
   ---@type string[]
@@ -179,13 +184,7 @@ function M.complete(_, line)
         matches = vim.list_extend(matches, completion)
       end
     end
-    if
-      func.kwargs
-      and (
-        #parsed.args > required_arg_cnt
-        or #parsed.args == required_arg_cnt and current_arg_finished
-      )
-    then
+    if func.kwargs and #parsed.args >= required_arg_cnt then
       local possible_kwargs = vim.tbl_keys(func.kwargs)
       local parsed_kwargs = vim.tbl_keys(parsed.kwargs)
       for _, kwarg in
@@ -207,6 +206,13 @@ function M.complete(_, line)
       end
     end
   end
+  if arglead ~= "" then
+    -- Lua completion functions have customlist semantics: nvim does not filter by arglead
+    matches = vim.tbl_filter(function(m)
+      return vim.startswith(m, arglead)
+    end, matches)
+  end
+  table.sort(matches)
   return matches
 end
 
