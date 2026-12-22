@@ -665,7 +665,8 @@ function M.restore(snapshot, opts, snapshot_ctx)
         if curtab then
           vim.api.nvim_set_current_tabpage(curtab)
         end
-        if (curtab_wincnt or #(snapshot.tabs[#snapshot.tabs] or {})) == 0 then
+        -- `or {}` to support resession format, which sets `wins = false`
+        if (curtab_wincnt or #((snapshot.tabs[#snapshot.tabs] or {}).wins or {})) == 0 then
           -- This means the active tabpage had a single, unsupported buffer.
           -- Switch to the last loaded buffer in the snapshot, if any.
           -- FIXME: Unsure if this is expected, it's mostly inherited and does not restore jumplist at all.
