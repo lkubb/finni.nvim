@@ -67,6 +67,26 @@ local hist_map = {
   debug_history = ">",
 }
 
+-- Autosave fires on a timer regardless of activity. Remember what was last
+-- written per target file so unchanged state is not rewritten every tick.
+local last_hist_sig = {} ---@type table<string, string?>
+local last_snapshot_hash = {} ---@type table<string, string?>
+
+--- Compute a cheap signature of the enabled histories to detect changes between saves.
+--- Note: Does not detect deletion of non-latest entries while the count stays the same.
+---@param opts snapshot.CreateOpts
+---@return string signature
+local function hist_signature(opts)
+  local parts = {}
+  for conf, char in pairs(hist_map) do
+    if opts[conf] then
+      parts[#parts + 1] = char .. vim.fn.histnr(char) .. "\0" .. vim.fn.histget(char, -1)
+    end
+  end
+  table.sort(parts)
+  return table.concat(parts, "\1")
+end
+
 --- Keep an indexed list of buffer names. Used to reduce repetition in snapshots, especially
 --- in lists of named marks (jumplist/quickfix/loclist).
 ---@class BufList
@@ -150,6 +170,12 @@ local function wshada_hist(opts, snapshot_ctx, snapshot)
     end)
     :join(",")
 
+  local sig = hist_signature(opts)
+  if last_hist_sig[shada_file] == sig and util.path.exists(shada_file) then
+    log.trace("Histories unchanged, skipping shada write")
+    return snapshot
+  end
+
   ---@diagnostic disable-next-line: unnecessary-if
   if vim.fn.getcmdwintype() ~= "" then
     -- Opening a sacrificial window fails when cmdwin is active.
@@ -207,6 +233,7 @@ local function wshada_hist(opts, snapshot_ctx, snapshot)
       end)
     end)
   end
+  last_hist_sig[shada_file] = sig
   return snapshot
 end
 
@@ -474,17 +501,25 @@ function M.save_as(name, opts, target_tabpage, session_file, state_dir, context_
       Buf.clean_modified(state_dir, {})
     end)
   end
-  util.path.write_json_file(session_file, snapshot)
-  local cwd ---@type string?
-  if snapshot.tab_scoped then
-    cwd = (snapshot.tabs[1] or {}).cwd
+  -- Note: vim.json.encode key order is not deterministic (tables converted from
+  -- vimscript dicts vary between calls), so hash a canonical rendering instead.
+  local hash = vim.fn.sha256(vim.inspect(snapshot))
+  if last_snapshot_hash[session_file] == hash and util.path.exists(session_file) then
+    log.trace("Snapshot of session `%s` is unchanged, skipping write", name)
   else
-    cwd = snapshot.global.cwd
+    util.path.write_json_file(session_file, snapshot)
+    last_snapshot_hash[session_file] = hash
+    local cwd ---@type string?
+    if snapshot.tab_scoped then
+      cwd = (snapshot.tabs[1] or {}).cwd
+    else
+      cwd = snapshot.global.cwd
+    end
+    util.path.write_json_file(
+      util.path.get_session_meta_file(state_dir),
+      { cwd = cwd, tab_scoped = snapshot.tab_scoped }
+    )
   end
-  util.path.write_json_file(
-    util.path.get_session_meta_file(state_dir),
-    { cwd = cwd, tab_scoped = snapshot.tab_scoped }
-  )
   Ext.dispatch("post_save", name, opts --[[@as ext.HookOpts]], target_tabpage)
   return snapshot, included_bufs
 end

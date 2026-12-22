@@ -72,6 +72,52 @@ T["autosave preserves snapshot content options"] = function()
   eq(child.api.nvim_buf_get_mark(0, "m"), { 3, 2 })
 end
 
+T["unchanged state skips snapshot and shada writes"] = function()
+  child.cmd("edit LICENSE")
+  child.lua_func(function()
+    local util = require("finni.util")
+    local orig = util.path.write_atomic
+    vim.g._snapshot_writes = 0
+    ---@diagnostic disable-next-line: duplicate-set-field
+    util.path.write_atomic = function(p, c)
+      if p:find("test_session%.json$") then
+        vim.g._snapshot_writes = vim.g._snapshot_writes + 1
+        local cs = vim.g._snapshot_contents or {}
+        cs[#cs + 1] = c
+        vim.g._snapshot_contents = cs
+      end
+      return orig(p, c)
+    end
+  end)
+  local get_shada_mtime = function()
+    return child.lua_func(function()
+      local util = require("finni.util")
+      local _, state_dir =
+        util.path.get_session_paths("test_session", require("finni.config").session.dir)
+      local stat = assert(vim.uv.fs_stat(util.path.join(state_dir, "shada")))
+      return { stat.mtime.sec, stat.mtime.nsec }
+    end)
+  end
+  sess.save("test_session", { attach = true, command_history = true })
+  eq(child.g._snapshot_writes, 1)
+  local shada_mtime = get_shada_mtime()
+  -- Nothing changed: neither file may be rewritten
+  sess.save("test_session", { attach = true, command_history = true })
+  local contents = child.g._snapshot_contents
+  if #contents > 1 then
+    -- Surface what changed between the two writes
+    eq(contents[2], contents[1])
+  end
+  eq(child.g._snapshot_writes, 1)
+  eq(get_shada_mtime(), shada_mtime)
+  -- Changed state is written again
+  child.cmd("edit Makefile")
+  child.fn.histadd(":", "echo 'something new'")
+  sess.save("test_session", { attach = true, command_history = true })
+  eq(child.g._snapshot_writes, 2)
+  ex.ne(get_shada_mtime(), shada_mtime)
+end
+
 -- Test for :qa with modifications, not yet implemented in finni
 
 -- T["autosave_enabled allows to leave with modifications without bang"] = function()
