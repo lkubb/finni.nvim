@@ -397,6 +397,58 @@ function M.get_session_dir(dirname)
   return M.get_stdpath_filename("data", dirname)
 end
 
+--- Session dirs whose on-disk layout has been ensured during this run already.
+---@type table<string, true?>
+local layout_migrated = {}
+
+--- One-shot migration of a session dir from the legacy flat layout
+--- (`<name>.json` + `<name>/` + `__state/`) to the namespaced one
+--- (`<name>.json` + `.state/<name>/` + `.context/`).
+--- `M.escape` always percent-encodes a leading dot, so no session name can
+--- collide with the dot-prefixed directories (the legacy layout allowed a
+--- session named `__state` to collide with the shared context dir).
+---@param session_dir string Directory holding session files
+local function migrate_layout(session_dir)
+  if layout_migrated[session_dir] then
+    return
+  end
+  layout_migrated[session_dir] = true
+  if not M.exists(session_dir) then
+    return
+  end
+  local log = require("finni.log")
+  local old_context = M.join(session_dir, "__state")
+  if M.exists(old_context) then
+    -- os.rename signals failure via `nil, errmsg` returns instead of raising
+    local ok, err = os.rename(old_context, M.join(session_dir, ".context"))
+    if ok then
+      log.info("Migrated shared context dir in `%s` to the new layout", session_dir)
+    else
+      log.error("Failed to migrate shared context dir `%s`: %s", old_context, err)
+    end
+  end
+  for name, typ in vim.fs.dir(session_dir) do
+    -- A sibling `<name>.json` marks a directory as a legacy session state dir.
+    -- This protects unrelated directories (e.g. autosession project dirs when
+    -- `session.dir == autosession.dir`); orphaned state dirs of sessions that
+    -- were deleted out-of-band stay behind.
+    if
+      typ == "directory"
+      and name:sub(1, 1) ~= "."
+      and M.exists(M.join(session_dir, name .. ".json"))
+    then
+      M.mkdir(M.join(session_dir, ".state"))
+      local old = M.join(session_dir, name)
+      local ok, err = os.rename(old, M.join(session_dir, ".state", name))
+      if ok then
+        log.info("Migrated session state dir `%s` to the new layout", old)
+      else
+        log.error("Failed to migrate session state dir `%s`: %s", old, err)
+      end
+    end
+  end
+end
+
 --- Get the path to the file that stores a saved session.
 ---@param name string Name of the session
 ---@param dirname string Name of the session directory
@@ -408,14 +460,20 @@ end
 
 --- Get the path to the directory that holds session-associated files
 --- like modified buffer contents and corresponding undo history.
+--- It lives under the session dir's `.state/` namespace, which session
+--- names can never collide with.
 ---@param name string Name of the session
 ---@param dirname string Name of the session directory
 ---@return string state_dir #
 function M.get_session_state_dir(name, dirname)
-  return M.join(M.get_session_dir(dirname), M.escape(name))
+  local session_dir = M.get_session_dir(dirname)
+  migrate_layout(session_dir)
+  return M.join(session_dir, ".state", M.escape(name))
 end
 
 --- Get both session-related paths (session data filename and state directory) in one swoop.
+--- Session-associated state lives in `.state/<name>/`, data shared between all sessions
+--- in the dir in `.context/` - both outside the namespace reachable by session names.
 ---@param name string Name of the session
 ---@param dirname string Name of the session directory
 ---@return string session_file #
@@ -424,10 +482,11 @@ end
 function M.get_session_paths(name, dirname)
   local session_name = M.escape(name)
   local session_dir = M.get_session_dir(dirname)
+  migrate_layout(session_dir)
   local filename = ("%s.json"):format(session_name)
   return M.join(session_dir, filename),
-    M.join(session_dir, session_name),
-    M.join(session_dir, "__state")
+    M.join(session_dir, ".state", session_name),
+    M.join(session_dir, ".context")
 end
 
 --- Get the path to the file that stores a saved autosession.
@@ -448,6 +507,8 @@ function M.get_autosession_project_dir(project_name, dir)
 end
 
 --- Get all session-related paths (session data filename, state directory and project state dir) in one swoop.
+--- Session-associated state lives in `.state/<name>/`, data shared between all sessions
+--- of the project in `.context/` - both outside the namespace reachable by session names.
 ---@param name string Name of the session
 ---@param dir string Absolute path of the directory to save sessions in
 ---@return string session_file #
@@ -455,8 +516,9 @@ end
 ---@return string context_dir #
 function M.get_autosession_paths(name, dir)
   local session_name = M.escape(name)
+  migrate_layout(dir)
   local filename = ("%s.json"):format(session_name)
-  return M.join(dir, filename), M.join(dir, session_name), M.join(dir, "__state")
+  return M.join(dir, filename), M.join(dir, ".state", session_name), M.join(dir, ".context")
 end
 
 ---@param char string Single-byte (!) single character to turn into its hexadecimal representation

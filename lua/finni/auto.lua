@@ -723,7 +723,9 @@ function M.list_projects(opts)
   opts = opts or {}
   local projects_dir = util.path.get_stdpath_filename("data", Config.autosession.dir)
   local res = util.path.ls(projects_dir, function(entry, dir)
-    if entry.type ~= "directory" or entry.name == "__state" then
+    -- Dot entries can never be escaped project names (a leading dot is always
+    -- percent-encoded), they are reserved for shared state (.state/.context)
+    if entry.type ~= "directory" or entry.name:sub(1, 1) == "." then
       return
     end
     local project_name = util.path.unescape(entry.name)
@@ -839,6 +841,30 @@ function M.migrate_projects(opts)
       ok, msg = os.rename(src, tgt)
     end
     if opts.dry_run or ok then
+      if not opts.dry_run then
+        -- Move the session's state dir along with the file, otherwise it gets orphaned.
+        -- The project might still be in the legacy flat layout (state dir as a
+        -- direct sibling of the session file), account for both.
+        local old_base, new_base = old:gsub("%.json$", ""), new:gsub("%.json$", "")
+        local state_src = util.path.join(dir, ".state", old_base)
+        if not util.path.exists(state_src) then
+          -- The project might still use the legacy flat layout
+          state_src = util.path.join(dir, old_base)
+        end
+        if util.path.exists(state_src) then
+          util.path.mkdir(util.path.join(dir, ".state"))
+          local sok, smsg = os.rename(state_src, util.path.join(dir, ".state", new_base))
+          if not sok then
+            table.insert(ret.errors, {
+              type = "session_migration",
+              root = dir,
+              old_file = state_src,
+              new_file = util.path.join(dir, ".state", new_base),
+              msg = smsg,
+            })
+          end
+        end
+      end
       ret.migrated[#ret.migrated].sessions = ret.migrated[#ret.migrated].sessions or {}
       ret.migrated[#ret.migrated].sessions[#ret.migrated[#ret.migrated].sessions + 1] =
         { name = name, old = old, new = new }
@@ -854,7 +880,9 @@ function M.migrate_projects(opts)
   end
 
   for name, typ in vim.fs.dir(opts.old_root) do
-    if typ == "directory" then
+    -- Dot entries hold shared state (.state/.context), never projects. Without
+    -- this check they would be treated as session-less projects and deleted.
+    if typ == "directory" and name:sub(1, 1) ~= "." then
       local project_dir = util.path.join(opts.old_root, name)
       ---@param entry { name: string, type: string  }
       ---@return [string, string, string]?

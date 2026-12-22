@@ -1078,9 +1078,9 @@ Configure plugin logging.
 
   </summary>
 
-* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -5236,6 +5236,14 @@ Nvim tab ID
 Nvim window ID
 
 
+<a id="finni.log.ConfigLevel"></a>
+### `finni.log.ConfigLevel` (Alias)
+
+**Type:** `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+
+Log level name in lowercase, for user config
+
+
 <a id="finni.log.Level"></a>
 ### `finni.log.Level` (Alias)
 
@@ -5676,9 +5684,9 @@ Configure plugin logging
 
 **Fields:**
 
-* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`

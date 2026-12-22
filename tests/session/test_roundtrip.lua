@@ -157,7 +157,7 @@ T["Round-trip save stability"] = MiniTest.new_set()
 
 T["Round-trip save stability"]["manual session"] = function()
   local session_file = vim.fn.fnamemodify(".test/env/data/nvim/session/roundtrip.json", ":p")
-  local state_dir = vim.fn.fnamemodify(".test/env/data/nvim/session/roundtrip", ":p")
+  local state_dir = vim.fn.fnamemodify(".test/env/data/nvim/session/.state/roundtrip", ":p")
   sess.delete("roundtrip", { silence_errors = true })
 
   build_state(child, {
@@ -201,7 +201,7 @@ T["Round-trip save stability"]["autosession"] = function()
     vim.fn.writefile(lines, vim.fs.joinpath(project_dir, f))
   end
   local session_file = vim.fs.joinpath(data_dir, "default.json")
-  local state_dir = vim.fs.joinpath(data_dir, "default")
+  local state_dir = vim.fs.joinpath(data_dir, ".state", "default")
   local ovrr = {
     autosession = true,
     config = {

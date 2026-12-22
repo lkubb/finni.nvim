@@ -119,6 +119,49 @@ T["migrate_projects reports failed renames as errors"] = function()
   match(ret.errors[1].msg or "", "o such file")
 end
 
+T["migrate_projects leaves dot entries alone"] = function()
+  -- .state/.context hold shared state, they must never be treated as
+  -- (session-less, and thus deletable) projects
+  local old_root = vim.fn.tempname()
+  util.path.write_file(util.path.join(old_root, ".state", "proj", "marker"), "keep me")
+  util.path.write_file(util.path.join(old_root, ".context", "marker"), "keep me")
+  local ret = child.lua_func(function(root)
+    return require("finni.auto").migrate_projects({ dry_run = false, old_root = root })
+  end, old_root)
+  eq(#ret.empty, 0)
+  eq(#ret.errors, 0)
+  ok(util.path.exists(util.path.join(old_root, ".state", "proj", "marker")))
+  ok(util.path.exists(util.path.join(old_root, ".context", "marker")))
+end
+
+T["migrate_projects moves session state dirs along"] = function()
+  local old_root = vim.fn.tempname()
+  util.path.mkdir(util.path.join(old_root, "oldproj"))
+  util.path.write_json_file(
+    util.path.join(old_root, "oldproj", "feat_x.json"),
+    { global = { cwd = project_dir } }
+  )
+  util.path.write_file(
+    util.path.join(old_root, "oldproj", "feat_x", "modified_buffers", "u.buffer"),
+    "unsaved content"
+  )
+  local finni_dir = vim.fn.fnamemodify(".test/env/data/nvim/finni", ":p")
+  util.path.rmdir(finni_dir, { recursive = true })
+  util.path.mkdir(finni_dir)
+  local ret = child.lua_func(function(root)
+    return require("finni.auto").migrate_projects({ dry_run = false, old_root = root })
+  end, old_root)
+  eq(#ret.errors, 0)
+  eq(#ret.migrated, 1)
+  local new_dir = ret.migrated[1].new_dir
+  -- The session file is renamed to the new escaped form and its state dir follows
+  ok(util.path.exists(util.path.join(new_dir, "feat%2Fx.json")))
+  ok(
+    util.path.exists(util.path.join(new_dir, ".state", "feat%2Fx", "modified_buffers", "u.buffer"))
+  )
+  no(util.path.exists(util.path.join(new_dir, "feat_x")))
+end
+
 T["reset()"] = function()
   eq(#child.api.nvim_list_bufs(), 1)
   auto.start()

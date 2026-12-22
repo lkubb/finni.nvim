@@ -129,6 +129,9 @@ local function wshada_hist(opts, snapshot_ctx, snapshot)
   if not shada_file then
     return snapshot
   end
+  -- :wshada does not create parent directories; the state dir usually exists
+  -- because modified buffers were written first, but not necessarily
+  util.path.mkdir(vim.fs.dirname(shada_file))
   local shada_opt = vim
     .iter(pairs(hist_map)) ---@diagnostic disable-line: redundant-parameter
     :map(function(conf, char)

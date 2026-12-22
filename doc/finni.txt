@@ -873,9 +873,9 @@ DEFAULTS
 
     Table fields ~
 {{{
-      • {level}? |finni.log.ConfigLevel|
+      • {level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
           Minimum level to log at. Defaults to `warn`.
-      • {notify_level}? |finni.log.ConfigLevel|
+      • {notify_level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
           Minimum level to use `vim.notify` for. Defaults to `warn`.
       • {notify_opts}? `table`
           Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -4747,13 +4747,6 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
 
     Nvim window ID
 
-                                                         *finni.log.ConfigLevel*
-`finni.log.ConfigLevel` (ALIAS) ~
-    Type: ~
-      `("trace"|"debug"|"info"|"warn"|"error"|"off")`
-
-    Log level name in lowercase, for user config
-
                                                                *finni.log.Level*
 `finni.log.Level` (ALIAS) ~
     Type: ~
@@ -5216,9 +5209,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
     Configure plugin logging
 
     Fields: ~
-      • {level}? |finni.log.ConfigLevel|
+      • {level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
           Minimum level to log at. Defaults to `warn`.
-      • {notify_level}? |finni.log.ConfigLevel|
+      • {notify_level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
           Minimum level to use `vim.notify` for. Defaults to `warn`.
       • {notify_opts}? `table`
           Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`

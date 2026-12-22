@@ -106,9 +106,12 @@
 --- Name of the snapshot being saved/restored
 ---@field state_dir? string #
 --- Directory session-associated data like unsaved buffer modifications are stored in.
+--- Located at `.state/<escaped-name>/` inside the session dir - session names can
+--- never collide with it since a leading dot is always escaped.
 --- Required for `modified` handling and history persistence.
 ---@field context_dir? string #
---- Shared state directory for all snapshots in this snapshot's context.
+--- Shared state directory for all snapshots in this snapshot's context,
+--- located at `.context/` inside the session dir.
 --- Note: Derived from `dir` for manual sessions or the project directory for autosessions.
 --- Intended for shared project state such as ShaDa.
 
