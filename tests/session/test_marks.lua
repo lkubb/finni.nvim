@@ -61,6 +61,33 @@ T["local_marks"] = function()
   eq(child.api.nvim_buf_get_mark(0, "y"), { 0, 0 })
 end
 
+T["global_marks enabled via config are persisted"] = function()
+  child.with({ config = { session = { global_marks = true } } }, function(chld)
+    chld.cmd("edit LICENSE")
+    chld.api.nvim_buf_set_mark(0, "M", 4, 2, {})
+    chld.lua_func(function()
+      require("finni.session").save("test_session", { notify = false })
+    end)
+    chld.restart()
+    chld.lua_func(function()
+      require("finni.session").load("test_session")
+    end)
+    local mark = chld.api.nvim_get_mark("M", {})
+    eq({ mark[1], mark[2] }, { 4, 2 })
+    chld.lua_func(function()
+      require("finni.session").delete("test_session", { silence_errors = true })
+    end)
+  end)
+end
+
+T["global_marks 'auto' does not force-enable"] = function()
+  child.cmd("edit LICENSE")
+  child.api.nvim_buf_set_mark(0, "M", 4, 2, {})
+  -- "auto" means "defer to the config", whose default leaves global marks disabled
+  reload({ global_marks = "auto" })
+  eq(child.api.nvim_get_mark("M", {}), { 0, 0, 0, "" })
+end
+
 T["global_marks"] = function()
   child.cmd("edit LICENSE")
   child.api.nvim_buf_set_mark(0, "M", 1, 2, {})

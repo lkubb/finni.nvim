@@ -959,8 +959,9 @@ of when an autosession is triggered, how it's handled and what is persisted in i
 
     **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
     Consider tracking `local_marks` in addition to this.
-  * **global_marks**? `boolean`\
+  * **global_marks**? `(boolean|"auto")`\
     Save/load global marks (A-Z, not 0-9 currently).
+    If set to `auto` (default), defers to the `session.global_marks` config value.
 
     _Only in global sessions._
   * **local_marks**? `boolean`\
@@ -1149,8 +1150,9 @@ that don't override these defaults.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -1395,8 +1397,9 @@ Save the current global state to disk
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -1491,8 +1494,9 @@ Save the state of the current tabpage to disk
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -1610,8 +1614,9 @@ but _not_ when loading a tab-scoped session.
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -1873,8 +1878,9 @@ Load an autosession.
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -1975,8 +1981,9 @@ a different one.
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -2087,8 +2094,9 @@ Start Finni:
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -2489,8 +2497,9 @@ A: One might assume the name of this plugin is a word play on the French
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -2643,8 +2652,9 @@ A: One might assume the name of this plugin is a word play on the French
 
     **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
     Consider tracking `local_marks` in addition to this.
-  * **global_marks**? `boolean`\
+  * **global_marks**? `(boolean|"auto")`\
     Save/load global marks (A-Z, not 0-9 currently).
+    If set to `auto` (default), defers to the `session.global_marks` config value.
 
     _Only in global sessions._
   * **local_marks**? `boolean`\
@@ -2752,8 +2762,9 @@ as well as configuration overrides specific to this autosession.
 
     **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
     Consider tracking `local_marks` in addition to this.
-  * **global_marks**? `boolean`\
+  * **global_marks**? `(boolean|"auto")`\
     Save/load global marks (A-Z, not 0-9 currently).
+    If set to `auto` (default), defers to the `session.global_marks` config value.
 
     _Only in global sessions._
   * **local_marks**? `boolean`\
@@ -2924,8 +2935,9 @@ API options for `auto.load`
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -3127,8 +3139,9 @@ An active (attached) session.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -3242,8 +3255,9 @@ Create a new session by loading a snapshot, which you need to restore explicitly
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -3588,8 +3602,9 @@ Removes associated resources, skips autosave.
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -3687,8 +3702,9 @@ Represents the complete internal state of a session
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -3802,8 +3818,9 @@ A general session config that can be attached, turning it into an active session
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -3917,8 +3934,9 @@ Create a new session by loading a snapshot, which you need to restore explicitly
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -4331,8 +4349,9 @@ to be applied still before being able to attach it.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -4446,8 +4465,9 @@ Create a new session by loading a snapshot, which you need to restore explicitly
 
       **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
       Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `boolean`\
+    * **global_marks**? `(boolean|"auto")`\
       Save/load global marks (A-Z, not 0-9 currently).
+      If set to `auto` (default), defers to the `session.global_marks` config value.
 
       _Only in global sessions._
     * **local_marks**? `boolean`\
@@ -4767,8 +4787,9 @@ Options to influence how an attached session is handled.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -4842,8 +4863,9 @@ it to the session constructor and is useful for custom session handling.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -5068,8 +5090,9 @@ Options to influence which data is included in a snapshot.
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -5326,8 +5349,9 @@ API options for `session.load`
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -5414,8 +5438,9 @@ API options for `session.save`
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\
@@ -5561,8 +5586,9 @@ Configure autosession behavior and contents
 
     **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
     Consider tracking `local_marks` in addition to this.
-  * **global_marks**? `boolean`\
+  * **global_marks**? `(boolean|"auto")`\
     Save/load global marks (A-Z, not 0-9 currently).
+    If set to `auto` (default), defers to the `session.global_marks` config value.
 
     _Only in global sessions._
   * **local_marks**? `boolean`\
@@ -5710,8 +5736,9 @@ Configure default session behavior and contents, affects both manual and autoses
 
   **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
   Consider tracking `local_marks` in addition to this.
-* **global_marks**? `boolean`\
+* **global_marks**? `(boolean|"auto")`\
   Save/load global marks (A-Z, not 0-9 currently).
+  If set to `auto` (default), defers to the `session.global_marks` config value.
 
   _Only in global sessions._
 * **local_marks**? `boolean`\

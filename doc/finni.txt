@@ -755,8 +755,10 @@ DEFAULTS
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -871,9 +873,9 @@ DEFAULTS
 
     Table fields ~
 {{{
-      • {level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+      • {level}? |finni.log.ConfigLevel|
           Minimum level to log at. Defaults to `warn`.
-      • {notify_level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+      • {notify_level}? |finni.log.ConfigLevel|
           Minimum level to use `vim.notify` for. Defaults to `warn`.
       • {notify_opts}? `table`
           Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -948,8 +950,9 @@ DEFAULTS
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -1184,8 +1187,10 @@ save({name}, {opts})                                      *finni.session.save()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -1282,8 +1287,10 @@ save_tab({name}, {opts})                              *finni.session.save_tab()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -1393,8 +1400,10 @@ load({name}, {opts})                                      *finni.session.load()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -1608,8 +1617,10 @@ load({autosession}, {opts})                                  *finni.auto.load()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -1710,8 +1721,10 @@ switch({session}, {project}, {opts})                       *finni.auto.switch()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -1815,8 +1828,10 @@ start({cwd}, {opts})                                        *finni.auto.start()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -2147,8 +2162,9 @@ Type Reference                                            *finni-type-reference*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -2314,8 +2330,10 @@ Type Reference                                            *finni-type-reference*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -2438,8 +2456,10 @@ Type Reference                                            *finni-type-reference*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -2617,8 +2637,9 @@ Type Reference                                            *finni-type-reference*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -2819,8 +2840,9 @@ Type Reference                                            *finni-type-reference*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -2922,8 +2944,10 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -3187,8 +3211,10 @@ ActiveSession:forget({self})                 *finni.core.ActiveSession:forget()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -3295,8 +3321,9 @@ ActiveSession:forget({self})                 *finni.core.ActiveSession:forget()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -3417,8 +3444,9 @@ ActiveSession:forget({self})                 *finni.core.ActiveSession:forget()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -3520,8 +3548,10 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -3875,8 +3905,9 @@ IdleSession:save({opts})                         *finni.core.IdleSession:save()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -3978,8 +4009,10 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -4249,8 +4282,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -4332,8 +4366,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -4566,8 +4601,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -4711,6 +4747,13 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
 
     Nvim window ID
 
+                                                         *finni.log.ConfigLevel*
+`finni.log.ConfigLevel` (ALIAS) ~
+    Type: ~
+      `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+
+    Log level name in lowercase, for user config
+
                                                                *finni.log.Level*
 `finni.log.Level` (ALIAS) ~
     Type: ~
@@ -4830,8 +4873,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -4927,8 +4971,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`
@@ -5074,8 +5119,10 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
               {Important}: Enabling this causes
               {buffer-local marks to be cleared} during restoration.
               Consider tracking `local_marks` in addition to this.
-          • {global_marks}? `boolean`
-              Save/load global marks (A-Z, not 0-9 currently).
+          • {global_marks}? `(boolean|"auto")`
+              Save/load global marks (A-Z, not 0-9 currently). If set to
+              `auto` (default), defers to the `session.global_marks` config
+              value.
 
               _Only in global sessions._
           • {local_marks}? `boolean`
@@ -5169,9 +5216,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
     Configure plugin logging
 
     Fields: ~
-      • {level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+      • {level}? |finni.log.ConfigLevel|
           Minimum level to log at. Defaults to `warn`.
-      • {notify_level}? `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+      • {notify_level}? |finni.log.ConfigLevel|
           Minimum level to use `vim.notify` for. Defaults to `warn`.
       • {notify_opts}? `table`
           Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -5240,8 +5287,9 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           {Important}: Enabling this causes
           {buffer-local marks to be cleared} during restoration.
           Consider tracking `local_marks` in addition to this.
-      • {global_marks}? `boolean`
-          Save/load global marks (A-Z, not 0-9 currently).
+      • {global_marks}? `(boolean|"auto")`
+          Save/load global marks (A-Z, not 0-9 currently). If set to `auto`
+          (default), defers to the `session.global_marks` config value.
 
           _Only in global sessions._
       • {local_marks}? `boolean`

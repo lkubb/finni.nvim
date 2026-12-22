@@ -23,8 +23,9 @@
 ---
 --- **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
 --- Consider tracking `local_marks` in addition to this.
----@field global_marks? boolean #
+---@field global_marks? boolean|"auto" #
 --- Save/load global marks (A-Z, not 0-9 currently).
+--- If set to `auto` (default), defers to the `session.global_marks` config value.
 ---
 --- _Only in global sessions._
 ---@field local_marks? boolean #

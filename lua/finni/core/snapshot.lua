@@ -283,7 +283,10 @@ local function create(target_tabpage, opts, snapshot_ctx)
       -- Don't save global options for tab-scoped session
       options = not target_tabpage and util.opts.get_global(opts.options or Config.session.options)
         or {},
-      marks = not target_tabpage and opts.global_marks and get_global_marks() or nil,
+      marks = not target_tabpage
+          and util.opts.coalesce_auto("global_marks", nil, opts, Config.session)
+          and get_global_marks()
+        or nil,
     },
     buflist = buflist.by_index,
   }
