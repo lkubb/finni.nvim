@@ -33,6 +33,65 @@ function FZFFinni:get_selection(typ, item)
   end
 end
 
+--- Resolve all selected entries. fzf-lua passes every selected line to actions,
+--- so with `--multi` enabled, destructive actions must act on all of them.
+---@overload fun(self: FZFFinni, typ: "project"|"manual", items?: string[]): string[]
+---@overload fun(self: FZFFinni, typ: "auto"|"auto_all", items?: string[]): {session: string, project: string}[]
+---@param typ PickerTypes
+---@param items? string[]
+---@return (string|{session: string, project: string})[]
+function FZFFinni:get_selections(typ, items)
+  local ret = {}
+  for _, line in ipairs(items or {}) do
+    ret[#ret + 1] = self:get_selection(typ, { line })
+  end
+  return ret
+end
+
+function FZFFinni:delete_manual(selected)
+  local sels = self:get_selections("manual", selected)
+  if #sels == 0 then
+    return
+  end
+  for _, sess in ipairs(sels) do
+    require("finni.session").delete(sess, { dir = self.dir })
+  end
+  self:refresh({ "manual" })
+end
+
+function FZFFinni:delete_auto(selected)
+  local sels = self:get_selections("auto", selected)
+  if #sels == 0 then
+    return
+  end
+  for _, sess in ipairs(sels) do
+    require("finni.auto").delete(sess.session, sess.project)
+  end
+  self:refresh({ "auto", assert(sels[1]).project })
+end
+
+function FZFFinni:delete_auto_all(selected)
+  local sels = self:get_selections("auto_all", selected)
+  if #sels == 0 then
+    return
+  end
+  for _, sess in ipairs(sels) do
+    require("finni.auto").delete(sess.session, sess.project)
+  end
+  self:refresh({ "auto_all" })
+end
+
+function FZFFinni:delete_project(selected)
+  local sels = self:get_selections("project", selected)
+  if #sels == 0 then
+    return
+  end
+  for _, project in ipairs(sels) do
+    require("finni.auto").reset_project({ name = project })
+  end
+  self:refresh({ "project" })
+end
+
 --- Noop, fzf-lua closes automatically
 function FZFFinni:close() end
 

@@ -248,6 +248,24 @@ T["fzf-lua selection survives separator chars in project paths"] = function(pick
   child.screen_contains("Lorem ipsum")
 end
 
+T["fzf-lua delete acts on all selected entries"] = function(picker)
+  if picker ~= "fzf_lua" then
+    return
+  end
+  picker = get_picker(picker)
+  local sess_data = fixtures.session("basic", true)
+  local sess_data2 = (sess_data:gsub("basic%.json$", "other.json"))
+  assert(vim.uv.fs_copyfile(sess_data, sess_data2))
+  picker.manual_picker({ raw = { manual = { fzf_opts = { ["--multi"] = true } } } })
+  child.screen_contains("Finni Manual Sessions", "basic", "other")
+  -- Tab-mark both entries, then delete
+  child.type_keys("<Tab><Tab>")
+  child.type_keys("<M-d>")
+  child.wait(function()
+    return not util.path.exists(sess_data) and not util.path.exists(sess_data2)
+  end, nil, "Not all selected sessions were deleted")
+end
+
 T["Pickers are registered"] = function(picker)
   fixtures.autosession("basic")
   local cmd
