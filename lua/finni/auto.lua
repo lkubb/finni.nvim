@@ -350,10 +350,17 @@ end
 
 --- If an autosession is active, save it and detach.
 --- Then try to start a new one.
-function M.reload()
+---@param rendered? AutosessionContext|false #
+--- Precomputed context for the current working directory (`false` for a disabled one),
+--- to avoid rendering (and spawning git) again when the caller already did.
+local function reload(rendered)
   log.trace("Reload called. Checking if we need to reload")
-  local effective_cwd = util.auto.cwd()
-  local autosession = get_ctx(effective_cwd)
+  local autosession ---@type AutosessionContext?
+  if rendered ~= nil then
+    autosession = rendered or nil
+  else
+    autosession = get_ctx(util.auto.cwd())
+  end
   local cur = current_autosession() or nil
   ---@cast cur ActiveAutosession<Session.Target>?
   if not autosession then
@@ -381,6 +388,12 @@ function M.reload()
   -- FIXME: This could be the whole call. Currently, this doesn't reconfigure monitoring when
   --      disabling an autosession. Need to think about the semantics.
   M.load(autosession)
+end
+
+--- If an autosession is active, save it and detach.
+--- Then try to start a new one.
+function M.reload()
+  return reload()
 end
 
 --- Remove all monitoring hooks.
@@ -504,6 +517,12 @@ function monitor(autosession)
     })
   end, 500)
 
+  -- The DirChangedPre handler renders the context of the new directory for lookahead.
+  -- Remember that render so the subsequent DirChanged reload doesn't repeat it
+  -- (each render spawns a synchronous git subprocess in git repos).
+  ---@type {cwd: string, ctx: AutosessionContext|false}?
+  local lookahead_cache
+
   vim.api.nvim_create_autocmd("DirChangedPre", {
     pattern = "global",
     callback = function()
@@ -519,7 +538,9 @@ function monitor(autosession)
       end
       ---@cast cur ActiveAutosession<Session.Target>
       ---@diagnostic disable-next-line: undefined-field
-      local lookahead = get_ctx(vim.v.event.directory)
+      local new_cwd = vim.fn.fnamemodify(vim.v.event.directory, ":p")
+      local lookahead = get_ctx(new_cwd)
+      lookahead_cache = { cwd = new_cwd, ctx = lookahead or false }
       if
         not lookahead
         or assert(cur.meta).autosession.project.name ~= lookahead.project.name
@@ -541,9 +562,15 @@ function monitor(autosession)
   vim.api.nvim_create_autocmd("DirChanged", {
     pattern = "global",
     callback = function()
+      local cached = lookahead_cache
+      lookahead_cache = nil
       if not Snapshot.is_loading() then
         log.trace("DirChanged: trying reload")
-        M.reload()
+        if cached and cached.cwd == util.auto.cwd() then
+          reload(cached.ctx)
+        else
+          reload()
+        end
       end
     end,
     group = monitor_group,

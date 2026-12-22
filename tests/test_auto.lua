@@ -83,6 +83,27 @@ T["Autosession monitoring global working dir works"] = function()
   eq(info.project.name, project_name:gsub("/basic/", "/auto_cd/"))
 end
 
+T["Directory change renders the autosession spec only once"] = function()
+  -- Rendering the spec spawns git synchronously; DirChangedPre's lookahead
+  -- render must be reused by the DirChanged reload.
+  util.path.write_file(util.path.join(vim.fn.fnamemodify(project_dir, ":h"), "auto_cd", ".git"), "")
+  auto.start()
+  child.screen_contains("Lorem ipsum")
+  child.lua_func(function()
+    local config = require("finni.config")
+    local orig = config.autosession.spec
+    vim.g._spec_renders = 0
+    config.autosession.spec = function(...)
+      vim.g._spec_renders = vim.g._spec_renders + 1
+      return orig(...)
+    end
+  end)
+  child.cmd("cd ../auto_cd")
+  child.screen_misses("Lorem ipsum")
+  eq(auto.info().autosession_config.name, "default")
+  eq(child.g._spec_renders, 1)
+end
+
 T["explicit_ctx()"] = MiniTest.new_set()
 
 T["explicit_ctx()"]["with project name"] = function()
