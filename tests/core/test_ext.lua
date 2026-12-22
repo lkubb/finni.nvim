@@ -34,6 +34,26 @@ T["hooks"]["add_hook/remove_hook"] = function(evt)
   eq(child.g.hook_params, vim.NIL)
 end
 
+T["pre hooks don't fire unrelated User autocmds"] = function()
+  child.lua_func(function()
+    vim.g.user_events = {}
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "*",
+      callback = function(ev)
+        local events = vim.g.user_events
+        events[#events + 1] = ev.match
+        vim.g.user_events = events
+      end,
+    })
+  end)
+  ext.dispatch("pre_save", "testsession", {})
+  ext.dispatch("post_save", "testsession", {})
+  child.wait(function()
+    return vim.list_contains(child.g.user_events, "FinniSaved")
+  end, 2000, "FinniSaved was never fired")
+  eq(child.g.user_events, { "FinniSaved" })
+end
+
 local function init_ext(code, resession)
   local tmp = vim.fn.tempname()
   local tgt =

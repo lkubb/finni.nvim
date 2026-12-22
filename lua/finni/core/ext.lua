@@ -49,10 +49,9 @@ function M.setup()
   if has_setup then
     return
   end
-  for hook, _ in pairs(hooks) do
-    ---@diagnostic disable-next-line: param-type-mismatch, param-type-not-match
+  for hook, event_name in pairs(hook_to_event) do
     M.add_hook(hook, function()
-      event(hook_to_event[hook])
+      event(event_name)
     end)
   end
   has_setup = true
