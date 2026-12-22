@@ -200,6 +200,31 @@ T["Project picker works"] = function(picker)
   end, nil, "Project was not deleted")
 end
 
+T["Telescope command passes theme opts and project_name"] = function(picker)
+  if picker ~= "telescope" then
+    return
+  end
+  if vim.fn.has("nvim-0.11") == 0 then
+    MiniTest.skip("Telescope requires nvim 0.11+")
+  end
+  local _, _, project_name = fixtures.autosession("basic")
+  child.cmd(("Telescope finni auto theme=dropdown project_name=%s"):format(project_name))
+  none(child.filter_log({ level = "error" }))
+  child.screen_contains(
+    { vim.pesc("Autosessions [" .. project_name:sub(1, 4)), "basic/]" },
+    "default"
+  )
+  eq(
+    child.lua_func(function()
+      local pkr =
+        require("telescope.actions.state").get_current_picker(vim.api.nvim_get_current_buf())
+      ---@diagnostic disable-next-line: redundant-return-value
+      return pkr.layout_strategy ---@type string
+    end),
+    "center"
+  )
+end
+
 T["Pickers are registered"] = function(picker)
   fixtures.autosession("basic")
   local cmd
