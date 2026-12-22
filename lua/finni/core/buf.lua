@@ -16,6 +16,17 @@ local uuid_v4_template = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
 
 local restore_group = vim.api.nvim_create_augroup("FinniBufferRestore", { clear = true })
 
+--- Build the paths a buffer's persisted modifications are stored at.
+--- Save (`save_modified`), restore and pruning (`clean_modified`) must agree on these.
+---@param state_dir string Path snapshot-associated data is written to
+---@param uuid BufUUID|"*" Buffer UUID (or a glob)
+---@return string save_file Path to the buffer contents backup
+---@return string undo_file Path to the corresponding undo history
+local function modified_buf_files(state_dir, uuid)
+  local base = vim.fs.joinpath(state_dir, "modified_buffers", uuid)
+  return base .. ".buffer", base .. ".undo"
+end
+
 --- Lookup table for marks to ignore when saving/restoring buffer-local marks.
 --- Most of these depend on the window (cursor) state, not the buffer (marked as WIN).
 --- Some cannot be set from outside (RO).
@@ -433,7 +444,7 @@ local function restore_modified(ctx)
     -- end
   end
   local state_dir = assert(ctx.state_dir)
-  local save_file = vim.fs.joinpath(state_dir, "modified_buffers", ctx.uuid .. ".buffer")
+  local save_file, undo_file = modified_buf_files(state_dir, ctx.uuid)
   if not util.path.exists(save_file) then
     ctx.pending_modifications = nil
     log.warn("Not restoring buffer %s because its save file is missing.", ctx)
@@ -448,7 +459,6 @@ local function restore_modified(ctx)
     -- Don't read the undo file if we're inside a recovered buffer, which should ensure the
     -- user can undo the recovery overwrite. This should be handled better.
     if not ctx.swapfile then
-      local undo_file = vim.fs.joinpath(state_dir, "modified_buffers", ctx.uuid .. ".undo")
       log.debug("Loading undo history for buffer %s", ctx)
       util.try_log(
         vim.api.nvim_cmd,
@@ -723,7 +733,7 @@ end
 ---@param ctx BufContext Buffer context for the buffer to restore modifications for
 ---@param state_dir string Path snapshot-associated data is written to (modified buffers).
 local function restore_modified_preview(ctx, state_dir)
-  local save_file = vim.fs.joinpath(state_dir, "modified_buffers", ctx.uuid .. ".buffer")
+  local save_file = modified_buf_files(state_dir, ctx.uuid)
   util.try_log_else(
     util.path.read_lines,
     {
@@ -830,13 +840,13 @@ end
 ---@param keep table<BufUUID, true?> #
 ---   Buffers to keep saved modifications for
 function M.clean_modified(state_dir, keep)
-  local remembered_buffers =
-    vim.fn.glob(vim.fs.joinpath(state_dir, "modified_buffers", "*.buffer"), true, true)
+  local remembered_buffers = vim.fn.glob(modified_buf_files(state_dir, "*"), true, true)
   for _, sav in ipairs(remembered_buffers) do
     local uuid = vim.fn.fnamemodify(sav, ":t:r")
     if not keep[uuid] then
+      local _, undo_file = modified_buf_files(state_dir, uuid)
       pcall(vim.fn.delete, sav)
-      pcall(vim.fn.delete, vim.fn.fnamemodify(sav, ":r") .. ".undo")
+      pcall(vim.fn.delete, undo_file)
       local ctx = BufContext.by_uuid(uuid)
       if ctx then
         ctx.last_changedtick = nil
@@ -883,8 +893,7 @@ function M.save_modified(state_dir, bufs)
         ctx.pending_modifications and " yet" or ""
       )
     else
-      local save_file = vim.fs.joinpath(state_dir, "modified_buffers", ctx.uuid .. ".buffer")
-      local undo_file = vim.fs.joinpath(state_dir, "modified_buffers", ctx.uuid .. ".undo")
+      local save_file, undo_file = modified_buf_files(state_dir, ctx.uuid)
       if
         ctx.last_changedtick
         and ctx.last_changedtick == vim.b[ctx.bufnr].changedtick
