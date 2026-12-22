@@ -71,4 +71,42 @@ T["changelist"] = function()
   eq(pos, 0)
 end
 
+T["restored entries are not stamped in the future"] = function()
+  -- Changelist entries are replayed via shada with synthetic ascending timestamps.
+  -- None of them may lie in the future, otherwise nvim's shada merging ranks
+  -- genuinely newer changes (made right after the restore) as older.
+  child.cmd("edit LICENSE")
+  child.type_keys({ "gg0", "4j3limm<Esc>", "j2lap<Esc>", "3jx", "3jx", "3jx", "2j" })
+  sess.save("test_session", { changelist = true })
+  child.restart()
+  -- Record the timestamps finni stamps onto restored changelist entries
+  child.lua_func(function()
+    local shada_util = require("finni.util.shada")
+    local orig_new = shada_util.new
+    ---@diagnostic disable-next-line: duplicate-set-field
+    shada_util.new = function()
+      local obj = orig_new()
+      local orig_add = getmetatable(obj).__index.add_change
+      rawset(obj, "add_change", function(self, file, line, col, ts)
+        local t = vim.g.change_timestamps or {}
+        t[#t + 1] = ts
+        vim.g.change_timestamps = t
+        return orig_add(self, file, line, col, ts)
+      end)
+      return obj
+    end
+  end)
+  sess.load("test_session")
+  child.cmd("edit LICENSE") -- entering completes the restoration, replaying the changelist
+  local now = child.lua_func(function()
+    return os.time()
+  end)
+  local timestamps = child.g.change_timestamps
+  ok(#timestamps >= 4)
+  for _, ts in ipairs(timestamps) do
+    -- No restored entry may be stamped later than the present
+    ok(ts <= now)
+  end
+end
+
 return T

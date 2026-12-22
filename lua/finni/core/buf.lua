@@ -491,7 +491,10 @@ local function finish_restore_buf(ctx, buf, snapshot)
   local marks_cleared ---@type boolean?
 
   if ctx.name ~= "" and buf.changelist then
-    local now = os.time() - #buf.changelist
+    -- The entries are stamped with ascending synthetic timestamps ending at the
+    -- present. buf.changelist is the {entries, backtrack} tuple, so the entry
+    -- count is the length of its first element.
+    local now = os.time() - #buf.changelist[1]
     local change_shada = util.shada.new()
     vim
       .iter(ipairs(buf.changelist[1])) ---@diagnostic disable-line: redundant-parameter
