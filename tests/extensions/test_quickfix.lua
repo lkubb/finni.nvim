@@ -13,7 +13,7 @@ local function reset()
 end
 
 local T, child = helpers.new_test(nil, {
-  post_case = reset,
+  hooks = { post_case = reset },
 })
 sess = child.mod("session")
 

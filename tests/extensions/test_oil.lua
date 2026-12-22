@@ -15,7 +15,7 @@ end
 local T, child = helpers.new_test(
   { config = { extensions = { oil = {} } }, setup_plugins = { oil = {} } },
   {
-    post_case = reset,
+    hooks = { post_case = reset },
   }
 )
 sess = child.mod("session")

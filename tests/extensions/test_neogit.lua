@@ -15,7 +15,7 @@ end
 local T, child = helpers.new_test(
   { config = { extensions = { neogit = {} } }, setup_plugins = { neogit = {} } },
   {
-    post_case = reset,
+    hooks = { post_case = reset },
   }
 )
 sess = child.mod("session")
