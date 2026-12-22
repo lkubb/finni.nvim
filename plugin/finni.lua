@@ -27,11 +27,16 @@ vim.api.nvim_create_autocmd("TabNewEntered", {
   callback = update_cmdheight,
 })
 
-vim.api.nvim_create_autocmd("VimEnter", {
-  group = plugin_group,
-  desc = "Finni: Initialize tracked cmdheight of initial tabpage",
-  callback = update_cmdheight,
-})
+if vim.v.vim_did_enter == 1 then
+  -- Sourced after startup (lazy-loaded), VimEnter will never fire
+  update_cmdheight()
+else
+  vim.api.nvim_create_autocmd("VimEnter", {
+    group = plugin_group,
+    desc = "Finni: Initialize tracked cmdheight of initial tabpage",
+    callback = update_cmdheight,
+  })
+end
 
 -- If folke/lazy.nvim is in use, we need to know when it
 -- finishes setup to be able to properly restore buffers.
@@ -78,34 +83,42 @@ if vim.g.finni_autosession then
   -- The actual loading happens on VimEnter.
   -- This loads a session for effective_cwd and creates other
   -- session management hooks.
-  vim.api.nvim_create_autocmd("VimEnter", {
-    callback = function()
-      ---@type finni.auto.InitHandler
-      local get_cwd
-      if type(vim.g.finni_autosession) == "function" then
-        get_cwd = vim.g.finni_autosession
-      else
-        get_cwd = function(ctx)
-          if (ctx.is_headless and not vim.env.FINNI_TESTING) or ctx.is_pager then
-            return false
-          end
-          return require("finni.util").auto.cwd_init() or false
+  local function bootstrap_autosession()
+    ---@type finni.auto.InitHandler
+    local get_cwd
+    if type(vim.g.finni_autosession) == "function" then
+      get_cwd = vim.g.finni_autosession
+    else
+      get_cwd = function(ctx)
+        if (ctx.is_headless and not vim.env.FINNI_TESTING) or ctx.is_pager then
+          return false
         end
+        return require("finni.util").auto.cwd_init() or false
       end
-      local startup_cwd = get_cwd({
-        is_headless = require("finni.util").auto.is_headless(),
-        is_pager = is_pager,
-      })
-      -- Don't load at all if we're instructed to.
-      -- This can be nil, which indicates we shouldn't autoload a session,
-      -- but still monitor for directory/branch changes.
-      if startup_cwd == false then
-        return
-      end
-      require("finni.auto").load(startup_cwd)
-    end,
-    group = plugin_group,
-    once = true,
-    nested = true, -- otherwise the focused buffer is not initialized correctly
-  })
+    end
+    local startup_cwd = get_cwd({
+      is_headless = require("finni.util").auto.is_headless(),
+      is_pager = is_pager,
+    })
+    -- Don't load at all if we're instructed to.
+    -- This can be nil, which indicates we shouldn't autoload a session,
+    -- but still monitor for directory/branch changes.
+    if startup_cwd == false then
+      return
+    end
+    require("finni.auto").load(startup_cwd)
+  end
+
+  if vim.v.vim_did_enter == 1 then
+    -- Sourced after startup (lazy-loaded), VimEnter will never fire.
+    -- Defer to the main loop to avoid running inside the plugin manager's load cycle.
+    vim.schedule(bootstrap_autosession)
+  else
+    vim.api.nvim_create_autocmd("VimEnter", {
+      callback = bootstrap_autosession,
+      group = plugin_group,
+      once = true,
+      nested = true, -- otherwise the focused buffer is not initialized correctly
+    })
+  end
 end

@@ -45,6 +45,23 @@ T["Autosession on load works"] = function()
   end)
 end
 
+T["Autosession bootstrap works when the plugin is sourced after startup"] = function()
+  -- Simulates lazy-loading: VimEnter has already fired when plugin/finni.lua runs
+  child.lua_func(function()
+    vim.g.finni_autosession = true
+    vim.cmd.source(vim.fs.joinpath(vim.g.finni_root, "plugin", "finni.lua"))
+  end)
+  none(child.filter_log({ level = "error" }))
+  child.screen_contains("Lorem ipsum")
+  eq(#child.api.nvim_list_bufs(), 2)
+  eq(
+    child.lua_func(function()
+      return vim.t.finni_cmdheight_tracker
+    end),
+    child.o.cmdheight
+  )
+end
+
 T["Autosession monitoring git branch works"] = function()
   auto.start()
   child.screen_contains("Lorem ipsum")
