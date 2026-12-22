@@ -225,11 +225,29 @@ function M.detach(opts)
   cur:detach("request", opts or {})
 end
 
+-- Guards against re-entrant loads: side effects of loading (e.g.
+-- nvim_set_current_dir firing DirChanged pre-attach) must not trigger another.
+local load_running = false
+
 --- Load an autosession.
 ---@param autosession? AutosessionContext|string #
 --- The autosession table as rendered by `get_ctx` or cwd to pass to it
 ---@param opts? LoadOpts
 function M.load(autosession, opts)
+  if load_running then
+    log.debug("Skipping re-entrant autosession load")
+    return
+  end
+  load_running = true
+  util.try_finally(M._load, function()
+    load_running = false
+  end, autosession, opts)
+end
+
+---@private
+---@param autosession? AutosessionContext|string
+---@param opts? LoadOpts
+function M._load(autosession, opts)
   if type(autosession) == "string" then
     autosession = get_ctx(autosession)
   end

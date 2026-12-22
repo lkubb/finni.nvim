@@ -101,6 +101,25 @@ T["start()"] = function()
   eq(info.name, "default")
 end
 
+T["start() in a subdirectory without a session attaches once"] = function()
+  -- No saved session (new-session branch) and cwd below the project root:
+  -- creating the session changes the cwd to the root, which fires DirChanged
+  -- and must not trigger another load.
+  util.path.delete_file(session_data)
+  util.path.mkdir(util.path.join(project_dir, "sub"))
+  child.lua_func(function()
+    require("finni.config").setup()
+    require("finni.config").session.on_attach = function()
+      vim.g.attach_cnt = (vim.g.attach_cnt or 0) + 1
+    end
+  end)
+  child.cmd("cd sub")
+  auto.start()
+  none(child.filter_log({ level = "error" }))
+  eq(child.g.attach_cnt, 1)
+  eq(auto.info().autosession_config.name, "default")
+end
+
 T["migrate_projects reports failed renames as errors"] = function()
   -- Old-layout project dir whose session points at the real (existing) project
   local old_root = vim.fn.tempname()
