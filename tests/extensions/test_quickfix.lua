@@ -91,6 +91,46 @@ T["quickfix lists are restored"] = function()
   eq(#fourth.items, 4)
 end
 
+T["file-less quickfix items don't get a filename"] = function()
+  reset()
+  MiniTest.finally(reset)
+  child.cmd("edit LICENSE")
+  child.fn.setqflist({}, " ", {
+    title = "mixed",
+    items = {
+      { filename = "lua/finni/auto.lua", lnum = 1, text = "file item" },
+      { text = "text-only item" },
+    },
+  })
+  sess.save("quickfix")
+  child.restart()
+  sess.load("quickfix")
+  local items = child.fn.getqflist()
+  eq(#items, 2)
+  ne(items[1].bufnr, 0)
+  eq(items[2].bufnr, 0)
+end
+
+T["file-less loclist items don't get a filename"] = function()
+  reset()
+  MiniTest.finally(reset)
+  child.cmd("edit LICENSE")
+  child.fn.setloclist(0, {}, " ", {
+    title = "mixed",
+    items = {
+      { filename = "lua/finni/auto.lua", lnum = 1, text = "file item" },
+      { text = "text-only item" },
+    },
+  })
+  sess.save("quickfix")
+  child.restart()
+  sess.load("quickfix")
+  local items = child.fn.getloclist(0)
+  eq(#items, 2)
+  ne(items[1].bufnr, 0)
+  eq(items[2].bufnr, 0)
+end
+
 T["quickfix window is restored in current tab"] = function()
   reset()
   MiniTest.finally(reset)

@@ -21,7 +21,9 @@ M.on_save = function(_, buflist)
       quickfixtextfunc = qflist.quickfixtextfunc ~= "" and qflist.quickfixtextfunc or nil,
       items = vim.tbl_map(function(item)
         return {
-          filename = item.bufnr and buflist:add(vim.api.nvim_buf_get_name(item.bufnr)),
+          -- bufnr is 0 for file-less items; nvim_buf_get_name(0) would be the current buffer
+          filename = (item.bufnr or 0) ~= 0 and buflist:add(vim.api.nvim_buf_get_name(item.bufnr))
+            or nil,
           module = item.module ~= "" and item.module or nil,
           lnum = item.lnum,
           end_lnum = item.end_lnum ~= 0 and item.end_lnum or nil,
