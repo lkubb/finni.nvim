@@ -456,18 +456,13 @@ function ActiveSession:detach(reason, opts)
       log.warn("Ignoring invalid detach hook return value (expected table or nil): %s", opts_or_msg)
     end
   end
-  -- TODO: Rework save + detach workflow for attached sessions
-  if reason == "save" or reason == "delete" then
-    opts.save = false
-  elseif opts.save == nil then
+  -- The reason is purely informational (for hooks); saving is controlled
+  -- exclusively via the save/notify opts
+  if opts.save == nil then
     opts.save = self.autosave_enabled
   end
   if opts.save then
-    local autosave_opts = {}
-    if reason == "quit" then
-      autosave_opts.notify = false
-    end
-    self:autosave(autosave_opts, true)
+    self:autosave({ notify = opts.notify }, true)
   end
   if opts.reset then
     if self.tab_scoped then
@@ -770,7 +765,7 @@ function M.setup()
     group = autosave_group,
     callback = function()
       -- Trigger detach, which in turn triggers autosave for sessions that have it enabled.
-      M.detach(nil, "quit")
+      M.detach(nil, "quit", { notify = false })
     end,
   })
 

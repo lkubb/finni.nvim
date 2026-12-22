@@ -290,6 +290,19 @@ T["detach with reset works on the last tabpage"] = function()
   none(child.filter_log({ level = "error" }))
 end
 
+T["detach reasons are informational and do not control saving"] = function()
+  child.cmd("edit LICENSE")
+  for _, reason in ipairs({ "save", "delete" }) do
+    local session_file = new_sess("reasoned_" .. reason, { autosave_enabled = true })
+    child.lua_func(function(name, r) ---@diagnostic disable-line: redefined-local
+      require("finni.core.session").get_named(name):detach(r, {})
+    end, "reasoned_" .. reason, reason)
+    -- Saving follows autosave_enabled/opts.save only; callers that detach as
+    -- part of saving/deleting pass `save = false` explicitly
+    ok(util.path.exists(session_file))
+  end
+end
+
 T["detach on an idle session is a no-op"] = function()
   new_sess("idle_test")
   local res = child.lua_func(function()

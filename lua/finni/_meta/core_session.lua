@@ -59,7 +59,7 @@
 ---@alias Session.AutosaveOpts finni.SideEffects.Notify
 
 --- Options for detaching sessions
----@alias Session.DetachOpts finni.SideEffects.Reset & finni.SideEffects.Save
+---@alias Session.DetachOpts finni.SideEffects.Reset & finni.SideEffects.Save & finni.SideEffects.Notify
 
 --- A session addressing scope. Use the constants in `finni.core.session.target`
 --- or equivalent literal tables - sentinels are compared by their `scope` tag.
@@ -76,8 +76,9 @@
 --- Lists can mix all forms and resolve to the deduplicated union.
 ---@alias Session.TargetSpec Session.TargetSentinel|string|TabID|(Session.TargetSentinel|string|TabID)[]
 
---- Detach reasons are passed to avoid unintended side effects during operations. They are passed to
---- detach hooks as well. These are the ones built in to the core session handling.
+--- Detach reasons are purely informational: they are passed to detach hooks, but
+--- behavior is controlled exclusively via the detach opts. These are the reasons
+--- the core session handling emits itself.
 ---@alias Session.DetachReasonBuiltin "delete"|"displaced"|"load"|"quit"|"request"|"save"|"tab_closed"
 
 --- Options for basic snapshot restoration (different from session loading!).
@@ -295,11 +296,11 @@ function ActiveSession:autosave(opts, force) end
 --- `is_attached()` reports false inside detach hooks.
 --@param self ActiveSession<T>
 ---@param reason? Session.DetachReasonBuiltin|string #
---- A reason for detaching, also passed to detach hooks. Defaults to `request`.
---- Only inbuilt reasons influence behavior by default.
+--- A purely informational reason for detaching, passed to detach hooks.
+--- Defaults to `request`.
 ---@param opts? Session.DetachOpts & PassthroughOpts #
 --- Influence side effects. `reset` removes all associated resources.
---- `save` overrides autosave behavior.
+--- `save` overrides autosave behavior, `notify` the save notification.
 ---@return IdleSession<T> idle_session #
 --- Same data table, but now representing an idle session again.
 function ActiveSession:detach(reason, opts) end

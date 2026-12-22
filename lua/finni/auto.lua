@@ -209,7 +209,8 @@ function M.save(opts)
     return
   end
   if not opts.attach then
-    cur:detach("save", opts)
+    -- The session was just saved explicitly, don't autosave over it
+    cur:detach("save", vim.tbl_extend("force", opts --[[@as table]], { save = false }))
   end
 end
 
@@ -601,7 +602,7 @@ function M.reset(opts)
   end
   if session:is_attached() then
     ---@cast session ActiveSession<Session.Target>
-    session = session:detach("delete", { reset = true })
+    session = session:detach("delete", { reset = true, save = false })
   else
     opts.reload = false
   end

@@ -1078,9 +1078,9 @@ Configure plugin logging.
 
   </summary>
 
-* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -1679,7 +1679,7 @@ but _not_ when loading a tab-scoped session.
 Detach from the sessions matching the target (or all active sessions if unspecified).
 
 **Parameters:**
-  * **target**? `(`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string|`[`finni.core.TabID`](<#finni.core.TabID>)`|`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string...)`\
+  * **target**? [`finni.core.Session.TargetSpec`](<#finni.core.Session.TargetSpec>)\
     The scope (see `M.target`)/session name/tabid to detach from, or a list of these.
        If unspecified, detaches all sessions.
 
@@ -1695,6 +1695,8 @@ Detach from the sessions matching the target (or all active sessions if unspecif
       everything during the operation when restoring a snapshot.
     * **save**? `boolean`\
       Save/override autosave config for affected sessions before the operation
+    * **notify**? `boolean`\
+      Notify on success
 
 **Returns:** **detached** `boolean`\
 Whether we detached from any session
@@ -1833,6 +1835,8 @@ If autosave is enabled, save it. Optionally close **everything**.
       everything during the operation when restoring a snapshot.
     * **save**? `boolean`\
       Save/override autosave config for affected sessions before the operation
+    * **notify**? `boolean`\
+      Notify on success
 
 </details>
 
@@ -3494,12 +3498,12 @@ are harmless. The session is deregistered before any side effects run, so
 
 **Parameters:**
   * **reason**? `(`[`finni.core.Session.DetachReasonBuiltin`](<#finni.core.Session.DetachReasonBuiltin>)`|string)`\
-    A reason for detaching, also passed to detach hooks. Defaults to `request`.
-    Only inbuilt reasons influence behavior by default.
+    A purely informational reason for detaching, passed to detach hooks.
+    Defaults to `request`.
 
   * **opts**? `(`[`finni.core.Session.DetachOpts`](<#finni.core.Session.DetachOpts>)` & `[`finni.core.PassthroughOpts`](<#finni.core.PassthroughOpts>)`)`\
     Influence side effects. `reset` removes all associated resources.
-    `save` overrides autosave behavior.
+    `save` overrides autosave behavior, `notify` the save notification.
 
     Table fields:
 
@@ -3508,6 +3512,8 @@ are harmless. The session is deregistered before any side effects run, so
       everything during the operation when restoring a snapshot.
     * **save**? `boolean`\
       Save/override autosave config for affected sessions before the operation
+    * **notify**? `boolean`\
+      Notify on success
 
 **Returns:** **idle_session** [`finni.core.IdleSession`](<#finni.core.IdleSession>)\
 Same data table, but now representing an idle session again.
@@ -4079,6 +4085,8 @@ Detaching a session that is not attached is a no-op returning the session unchan
       everything during the operation when restoring a snapshot.
     * **save**? `boolean`\
       Save/override autosave config for affected sessions before the operation
+    * **notify**? `boolean`\
+      Notify on success
 
 **Returns:** **self** [`finni.core.IdleSession`](<#finni.core.IdleSession>)
 
@@ -4621,7 +4629,7 @@ They can inspect the session. Modifying it in-place should work, but it's not of
 <a id="finni.core.Session.DetachOpts"></a>
 ### `finni.core.Session.DetachOpts` (Alias)
 
-**Type:** `(`[`finni.SideEffects.Reset`](<#finni.SideEffects.Reset>)` & `[`finni.SideEffects.Save`](<#finni.SideEffects.Save>)`)`
+**Type:** `(`[`finni.SideEffects.Reset`](<#finni.SideEffects.Reset>)` & `[`finni.SideEffects.Save`](<#finni.SideEffects.Save>)` & `[`finni.SideEffects.Notify`](<#finni.SideEffects.Notify>)`)`
 
 Options for detaching sessions
 
@@ -4632,6 +4640,8 @@ Options for detaching sessions
   everything during the operation when restoring a snapshot.
 * **save**? `boolean`\
   Save/override autosave config for affected sessions before the operation
+* **notify**? `boolean`\
+  Notify on success
 
 
 <a id="finni.core.Session.DetachReasonBuiltin"></a>
@@ -4639,8 +4649,9 @@ Options for detaching sessions
 
 **Type:** `("delete"|"displaced"|"load"|"quit"|"request"|"save"|"tab_closed")`
 
-Detach reasons are passed to avoid unintended side effects during operations. They are passed to
-detach hooks as well. These are the ones built in to the core session handling.
+Detach reasons are purely informational: they are passed to detach hooks, but
+behavior is controlled exclusively via the detach opts. These are the reasons
+the core session handling emits itself.
 
 
 <a id="finni.core.Session.Init.Autosave"></a>
@@ -4882,6 +4893,16 @@ or equivalent literal tables - sentinels are compared by their `scope` tag.
   `active` - the current tabpage's session, falling back to the global one.
   `active_tab` - the current tabpage's session only.
   `all_tabs` - all attached tab-scoped sessions.
+
+<a id="finni.core.Session.TargetSpec"></a>
+### `finni.core.Session.TargetSpec` (Alias)
+
+**Type:** `(`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string|`[`finni.core.TabID`](<#finni.core.TabID>)`|`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string...)`
+
+Addresses attached sessions in session operations like detaching.
+Strings always refer to session names, numbers to tabpage IDs.
+Lists can mix all forms and resolve to the deduplicated union.
+
 
 <a id="finni.core.Snapshot"></a>
 ### `finni.core.Snapshot` (Class)
@@ -5187,14 +5208,6 @@ Nvim tab ID
 **Type:** `integer`
 
 Nvim window ID
-
-
-<a id="finni.log.ConfigLevel"></a>
-### `finni.log.ConfigLevel` (Alias)
-
-**Type:** `("trace"|"debug"|"info"|"warn"|"error"|"off")`
-
-Log level name in lowercase, for user config
 
 
 <a id="finni.log.Level"></a>
@@ -5637,9 +5650,9 @@ Configure plugin logging
 
 **Fields:**
 
-* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`

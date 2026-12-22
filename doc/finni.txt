@@ -1460,7 +1460,7 @@ detach({target}, {reason}, {opts})                      *finni.session.detach()*
     if unspecified).
 
     Parameters: ~
-      • {target}? |finni.core.Session.TargetSpec|
+      • {target}? `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
           The scope (see `M.target`)/session name/tabid to detach from, or a
           list of these. If unspecified, detaches all sessions.
       • {reason}? `(`|finni.core.Session.DetachReasonBuiltin|`|string)`
@@ -1474,6 +1474,8 @@ detach({target}, {reason}, {opts})                      *finni.session.detach()*
           • {save}? `boolean`
               Save/override autosave config for affected sessions before
               the operation
+          • {notify}? `boolean`
+              Notify on success
 }}}
 
 
@@ -1570,6 +1572,8 @@ detach({opts})                                             *finni.auto.detach()*
           • {save}? `boolean`
               Save/override autosave config for affected sessions before
               the operation
+          • {notify}? `boolean`
+              Notify on success
 }}}
 
 load({autosession}, {opts})                                  *finni.auto.load()*
@@ -3112,11 +3116,11 @@ ActiveSession:detach({reason}, {opts})       *finni.core.ActiveSession:detach()*
 
     Parameters: ~
       • {reason}? `(`|finni.core.Session.DetachReasonBuiltin|`|string)`
-          A reason for detaching, also passed to detach hooks. Defaults to
-          `request`. Only inbuilt reasons influence behavior by default.
+          A purely informational reason for detaching, passed to detach
+          hooks. Defaults to `request`.
       • {opts}? `(`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`)`
           Influence side effects. `reset` removes all associated resources.
-          `save` overrides autosave behavior.
+          `save` overrides autosave behavior, `notify` the save notification.
 
           Table fields:{{{
           • {reset}? `boolean`
@@ -3126,6 +3130,8 @@ ActiveSession:detach({reason}, {opts})       *finni.core.ActiveSession:detach()*
           • {save}? `boolean`
               Save/override autosave config for affected sessions before
               the operation
+          • {notify}? `boolean`
+              Notify on success
 }}}
 
 
@@ -3617,6 +3623,8 @@ IdleSession:detach({reason}, {opts})           *finni.core.IdleSession:detach()*
           • {save}? `boolean`
               Save/override autosave config for affected sessions before
               the operation
+          • {notify}? `boolean`
+              Notify on success
 }}}
 
 
@@ -4097,7 +4105,7 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
                                                  *finni.core.Session.DetachOpts*
 `finni.core.Session.DetachOpts` (ALIAS) ~
     Type: ~
-      `(`|finni.SideEffects.Reset|` & `|finni.SideEffects.Save|`)`
+      `(`|finni.SideEffects.Reset|` & `|finni.SideEffects.Save|` & `|finni.SideEffects.Notify|`)`
 
     Options for detaching sessions
 
@@ -4109,15 +4117,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
       • {save}? `boolean`
           Save/override autosave config for affected sessions before the
           operation
+      • {notify}? `boolean`
+          Notify on success
 
                                         *finni.core.Session.DetachReasonBuiltin*
 `finni.core.Session.DetachReasonBuiltin` (ALIAS) ~
     Type: ~
       `("delete"|"displaced"|"load"|"quit"|"request"|"save"|"tab_closed")`
 
-    Detach reasons are passed to avoid unintended side effects during
-    operations. They are passed to detach hooks as well. These are the ones
-    built in to the core session handling.
+    Detach reasons are purely informational: they are passed to detach hooks,
+    but behavior is controlled exclusively via the detach opts. These are the
+    reasons the core session handling emits itself.
 
                                               *finni.core.Session.Init.Autosave*
 `finni.core.Session.Init.Autosave` (CLASS) ~
@@ -4369,15 +4379,6 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           `active` - the current tabpage’s session, falling back to the
           global one. `active_tab` - the current tabpage’s session only.
           `all_tabs` - all attached tab-scoped sessions.
-
-                                                 *finni.core.Session.TargetSpec*
-`finni.core.Session.TargetSpec` (ALIAS) ~
-    Type: ~
-      `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
-
-    Addresses attached sessions in session operations like detaching. Strings
-    always refer to session names, numbers to tabpage IDs. Lists can mix all
-    forms and resolve to the deduplicated union.
 
                                                            *finni.core.Snapshot*
 `finni.core.Snapshot` (CLASS) ~

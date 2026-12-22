@@ -123,7 +123,9 @@ local function save(name, opts, target_tabpage)
   if attached ~= opts.attach then
     local existing = Session.get_named(name)
     if existing then
-      existing:detach("save", opts)
+      -- The session was just saved under a possibly different configuration,
+      -- a detach autosave would overwrite that state
+      existing:detach("save", vim.tbl_extend("force", opts --[[@as table]], { save = false }))
     end
   end
   if opts.attach then
@@ -326,7 +328,11 @@ function M.delete(name, opts)
   local session ---@type Session<Session.Target>
   local active_session = find_attached(name, { dir = opts.dir }, false)
   if active_session then
-    session = active_session:detach("delete", opts)
+    -- Saving a session that is being deleted would just recreate its file
+    session = active_session:detach(
+      "delete",
+      vim.tbl_extend("force", opts --[[@as table]], { save = false })
+    )
   else
     local session_file, state_dir, context_dir =
       util.path.get_session_paths(name, opts.dir or Config.session.dir)
