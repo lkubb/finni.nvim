@@ -118,6 +118,59 @@ T["parse_changelist"] = function()
   eq(parse_changelist(), unrestored_changelist)
 end
 
+T["get_loaded"] = function()
+  local get_loaded = function(bufnr)
+    ---@diagnostic disable-next-line: redefined-local
+    return child.lua_func(function(bufnr)
+      ---@diagnostic disable-next-line: redefined-local
+      local buf = require("finni.core.buf")
+      return buf.get_loaded(buf.ctx(bufnr))
+    end, bufnr)
+  end
+
+  child.cmd("edit LICENSE")
+  local license_bufnr = child.api.nvim_get_current_buf()
+  child.cmd("edit Makefile")
+  -- Live state without special context
+  eq(get_loaded(license_bufnr), true)
+  child.cmd("bunload LICENSE")
+  eq(get_loaded(license_bufnr), false)
+  -- Buffers restored as unloaded and never materialized report their snapshot state
+  update_ctx({ initialized = true, snapshot_data = { loaded = true } }, license_bufnr)
+  eq(get_loaded(license_bufnr), true)
+  -- Buffers pending restoration report their snapshot state as well
+  update_ctx({ initialized = false, snapshot_data = { loaded = false } })
+  eq(get_loaded(), false)
+end
+
+T["get_last_pos"] = function()
+  local get_last_pos = function(bufnr)
+    ---@diagnostic disable-next-line: redefined-local
+    return child.lua_func(function(bufnr)
+      ---@diagnostic disable-next-line: redefined-local
+      local buf = require("finni.core.buf")
+      return buf.get_last_pos(buf.ctx(bufnr))
+    end, bufnr)
+  end
+
+  child.cmd("edit LICENSE | normal! 7gg2l")
+  local license_bufnr = child.api.nvim_get_current_buf()
+  child.cmd("edit Makefile")
+  -- Live `"` mark without special context
+  eq(get_last_pos(license_bufnr), { 7, 2 })
+  -- An owed cursor restoration takes precedence
+  update_ctx({ restore_last_pos = true, last_buffer_pos = { 4, 2 } }, license_bufnr)
+  eq(get_last_pos(license_bufnr), { 4, 2 })
+  -- Never-loaded buffers fall back to remembered state, their live mark is unreadable
+  child.cmd("badd newfile.txt")
+  local new_bufnr = child.fn.bufnr("newfile.txt")
+  eq(get_last_pos(new_bufnr), { 1, 0 })
+  update_ctx({ last_buffer_pos = { 6, 0 } }, new_bufnr)
+  eq(get_last_pos(new_bufnr), { 6, 0 })
+  update_ctx({ snapshot_data = { last_pos = { 5, 1 } } }, new_bufnr)
+  eq(get_last_pos(new_bufnr), { 5, 1 })
+end
+
 T["added"] = MiniTest.new_set()
 
 T["added"]["works with paths"] = function()

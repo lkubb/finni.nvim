@@ -56,13 +56,30 @@ local function generate_uuid()
   return uuid
 end
 
+--- Whether saved state should be read from remembered snapshot data instead of
+--- the live buffer. True while a buffer's restoration is incomplete (it was
+--- never re-:edited) and for buffers restored as unloaded, whose local marks
+--- and similar state only exist in the remembered data.
+--- Note: If a buffer restored as unloaded is loaded and unloaded again without
+--- an intermediate save, this prefers the remembered data although the live
+--- state would be readable. Acceptable for now, the completion step is planned
+--- to clear `snapshot_data` for such buffers in the future.
+---@param ctx BufContext Buffer context to check
+---@return boolean use_snapshot_data
+local function use_snapshot_data(ctx)
+  if ctx.initialized == false then
+    return true
+  end
+  return ctx.snapshot_data ~= nil and not vim.api.nvim_buf_is_loaded(ctx.bufnr)
+end
+
 --- Get a mapping of all buffer-local marks that can be restored.
 --- Note: Ignores marks that depend on the window (like `'` and `}`) and read-only ones (`.`, `^`)
 ---@param ctx BufContext Buffer context to get local marks for
 ---@return table<string, AnonymousMark?> local_marks #
 ---   Mapping of mark name to (line, col) tuple, (1, 0)-indexed
 function M.get_marks(ctx)
-  if ctx.initialized == false then
+  if use_snapshot_data(ctx) then
     if not ctx.snapshot_data then
       log.error(
         "Internal error: Buffer %s not marked as initialized, but missing snapshot data.",
@@ -92,7 +109,7 @@ end
 ---@param ctx BufContext Buffer context to get changelist for
 ---@return [Snapshot.BufData.ChangelistItem[], integer] changes_backtrack #
 function M.parse_changelist(ctx)
-  if ctx.initialized == false then
+  if use_snapshot_data(ctx) then
     if not ctx.snapshot_data then
       log.error(
         "Internal error: Buffer %s not marked as initialized, but missing snapshot data.",
@@ -123,6 +140,46 @@ function M.parse_changelist(ctx)
     parsed[#parsed + 1] = { change.lnum or 1, change.col or 0 }
   end
   return { parsed, math.max(0, #parsed - current_pos - 1) }
+end
+
+--- Get the loaded state to persist for a buffer.
+--- Buffers whose restoration has not completed yet report their snapshot state,
+--- otherwise it would decay to unloaded over save/load cycles.
+---@param ctx BufContext Buffer context to get the loaded state for
+---@return boolean loaded
+function M.get_loaded(ctx)
+  if use_snapshot_data(ctx) then
+    if not ctx.snapshot_data then
+      log.error(
+        "Internal error: Buffer %s not marked as initialized, but missing snapshot data.",
+        ctx
+      )
+    elseif ctx.snapshot_data.loaded ~= nil then
+      return ctx.snapshot_data.loaded
+    end
+  end
+  return vim.api.nvim_buf_is_loaded(ctx.bufnr)
+end
+
+--- Get the last cursor position to persist for a buffer.
+--- The `"` mark cannot be read from unloaded buffers (it reports `{1, 0}`),
+--- so prefer remembered positions while restoration is incomplete.
+---@param ctx BufContext Buffer context to get the last cursor position for
+---@return AnonymousMark last_pos
+function M.get_last_pos(ctx)
+  if ctx.restore_last_pos and ctx.last_buffer_pos then
+    -- Cursor restoration is still owed, the remembered value is authoritative
+    return ctx.last_buffer_pos
+  end
+  if not vim.api.nvim_buf_is_loaded(ctx.bufnr) then
+    if ctx.snapshot_data and ctx.snapshot_data.last_pos then
+      return ctx.snapshot_data.last_pos
+    end
+    if ctx.last_buffer_pos then
+      return ctx.last_buffer_pos
+    end
+  end
+  return vim.api.nvim_buf_get_mark(ctx.bufnr, '"') --[[@as AnonymousMark]]
 end
 
 local BufContext = {}
@@ -689,6 +746,11 @@ function M.restore(buf, snapshot, state_dir)
   end
 
   ctx.initialized = not buf.loaded -- unloaded bufs don't need any further initialization
+  -- Remember the saved state. It is consumed when completing restoration on first entry
+  -- and serves as save passthrough while the buffer is not materialized, so that e.g.
+  -- local marks of unloaded buffers don't decay over save/load cycles.
+  -- Note: this can be a large table when changelists are stored, problem?
+  ctx.snapshot_data = buf
   if buf.bt == "help" then
     -- Need to restore buftype, otherwise saving a restored session filters out the buffer.
     -- Setting this early also ensures other help-specific default opts are set.
@@ -701,12 +763,13 @@ function M.restore(buf, snapshot, state_dir)
     util.try_log(vim.fn.bufload, { "Failed to load buffer %s: %s", ctx }, ctx.bufnr)
     if vim.api.nvim_buf_is_loaded(ctx.bufnr) then
       ctx.restore_last_pos = true
-      ctx.snapshot_data = buf -- this can be a large table when changelists are stored, problem?
       -- FIXME: All autocmds are added to the same, global augroup. When detaching a session with reset,
       --        the corresponding aucmds (and maybe Finni context) should likely be cleared though.
       plan_restore(ctx, buf, snapshot)
     else
       -- Without a loaded buffer, there's nothing to complete via re-:edit.
+      -- snapshot_data is kept: the passthrough preserves the saved state (including
+      -- `loaded`), so the load is retried when the session is saved and loaded again.
       ctx.initialized = true
     end
   end

@@ -335,10 +335,9 @@ local function create(target_tabpage, opts, snapshot_ctx)
           -- if neovim quit unexpectedly, all buffers will appear as unloaded.
           -- As a hack, we just assume that all of them were loaded, to avoid all of them being
           -- *unloaded* when the session is restored.
-          loaded = is_unexpected_exit or vim.api.nvim_buf_is_loaded(bufnr),
+          loaded = is_unexpected_exit or Buf.get_loaded(ctx),
           options = util.opts.get_buf(bufnr, opts.options or Config.session.options),
-          last_pos = (ctx.restore_last_pos and ctx.last_buffer_pos)
-            or vim.api.nvim_buf_get_mark(bufnr, '"') --[[@as AnonymousMark]],
+          last_pos = Buf.get_last_pos(ctx),
           in_win = #in_win > 0,
           uuid = ctx.uuid,
           changelist = util.opts.coalesce_auto("changelist", nil, opts, Config.session)
