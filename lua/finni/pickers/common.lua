@@ -154,6 +154,7 @@ end
 --- Open an autosession picker for the selected project.
 function Picker:select_project(...)
   local project = self:get_selection("project", ...)
+  self:close(...)
   if not project then
     return
   end

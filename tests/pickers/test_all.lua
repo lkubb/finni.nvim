@@ -149,6 +149,20 @@ T["Autosession in project picker works"] = function(picker)
   )
 end
 
+--- Count loaded prompt buffers on the child.
+---@return integer
+local function loaded_prompt_bufs()
+  return child.lua_func(function()
+    local cnt = 0
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == "prompt" then
+        cnt = cnt + 1
+      end
+    end
+    return cnt
+  end)
+end
+
 T["Project picker works"] = function(picker)
   picker = get_picker(picker)
   local sess_data, _, project_name = fixtures.autosession("basic")
@@ -158,6 +172,8 @@ T["Project picker works"] = function(picker)
     "Finni Autosession Projects",
     { vim.pesc(project_name:sub(1, 20)), vim.pesc(project_name:sub(-20)) }
   )
+  local wins_before = #child.api.nvim_list_wins()
+  local prompts_before = loaded_prompt_bufs()
   pcall(child.type_keys, 100, "<CR>")
   none(child.filter_log({ level = "error" }))
   -- recent nightly versions start the picker with `i` as input for some reason, temp workaround
@@ -167,6 +183,13 @@ T["Project picker works"] = function(picker)
     { vim.pesc("Autosessions [" .. project_name:sub(1, 4)), "basic/]" },
     "default"
   )
+  -- The project picker must have been closed, not stay open under the auto picker
+  child.wait(function()
+    return #child.api.nvim_list_wins() == wins_before
+  end, nil, "Picker windows stacked after selecting a project")
+  child.wait(function()
+    return loaded_prompt_bufs() == prompts_before
+  end, nil, "Project picker prompt buffer leaked after selecting a project")
   child.type_keys(5, "<C-^>")
   child.screen_contains("Finni Autosession Projects")
   ok((util.path.exists(sess_data)))
