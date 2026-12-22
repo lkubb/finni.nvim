@@ -17,18 +17,17 @@ local function init()
 end
 
 ---@class FZFFinni: Picker
+---@field _items? table<string, {project: string, session: string}>
 local FZFFinni = common.new_picker()
 
 function FZFFinni:get_selection(typ, item)
   if not item or not item[1] then
     return
   end
-  if typ == "auto_all" then
-    local splt = vim.split(item[1], " | ", { plain = true })
-    return { project = assert(splt[1]), session = assert(splt[2]) }
-  elseif typ == "auto" then
-    local splt = vim.split(item[1], "[\\|:", { plain = true })
-    return { project = assert(splt[1]), session = assert(splt[2]) }
+  if typ == "auto_all" or typ == "auto" then
+    -- fzf-lua only round-trips display text, which cannot be parsed reliably
+    -- (project names are paths). Resolve the structured item instead.
+    return (self._items or {})[item[1]]
   else
     return item[1]
   end
@@ -75,8 +74,11 @@ function FZFFinni:auto_all_picker()
     },
   })
   fzf.fzf_exec(function(fzf_cb) ---@diagnostic disable-line: undefined-field
+    self._items = {}
     vim.iter(self:list_auto_all()):each(function(s) ---@diagnostic disable-line: redundant-parameter
-      fzf_cb(s.project .. " | " .. s.session)
+      local display = s.project .. " | " .. s.session
+      self._items[display] = { project = s.project, session = s.session }
+      fzf_cb(display)
     end)
     fzf_cb()
   end, opts)
@@ -96,18 +98,15 @@ function FZFFinni:auto_picker(project_name)
       ["alt-d"] = self:wrap("delete_auto"),
       ["ctrl-6"] = self:wrap("back_to_projects"),
     },
-    fzf_opts = {
-      ["--delimiter"] = "[\\):]",
-      ["--with-nth"] = "2..",
-    },
   })
   fzf.fzf_exec(function(fzf_cb) ---@diagnostic disable-line: undefined-field
+    self._items = {}
     vim
       .iter(self:list_auto(project_name)) ---@diagnostic disable-line: redundant-parameter
-      :map(function(v)
-        return v.project .. "[\\|:" .. v.session
+      :each(function(v)
+        self._items[v.session] = { project = v.project, session = v.session }
+        fzf_cb(v.session)
       end)
-      :each(fzf_cb)
     fzf_cb()
   end, opts)
 end

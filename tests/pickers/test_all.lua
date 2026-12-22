@@ -225,6 +225,29 @@ T["Telescope command passes theme opts and project_name"] = function(picker)
   )
 end
 
+T["fzf-lua selection survives separator chars in project paths"] = function(picker)
+  if picker ~= "fzf_lua" then
+    return
+  end
+  picker = get_picker(picker)
+  local _, project_dir = fixtures.autosession("basic", "we) | ird: proj")
+  picker.auto_all_picker()
+  child.screen_contains("Finni Autosessions", vim.pesc("we) | i"))
+  -- Narrow the matches down to the session of the weird project before accepting
+  child.type_keys("ird")
+  pcall(child.type_keys, 100, "<CR>")
+  none(child.filter_log({ level = "error" }))
+  child.screen_contains("Lorem ipsum")
+  eq(#child.api.nvim_list_bufs(), 2)
+  child.restart()
+  child.cmd("cd " .. vim.fn.fnameescape(project_dir))
+  picker.auto_picker()
+  child.screen_contains("default")
+  pcall(child.type_keys, 100, "<CR>")
+  none(child.filter_log({ level = "error" }))
+  child.screen_contains("Lorem ipsum")
+end
+
 T["Pickers are registered"] = function(picker)
   fixtures.autosession("basic")
   local cmd

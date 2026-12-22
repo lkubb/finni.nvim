@@ -47,9 +47,10 @@ local PROJECTS = ".test/projects"
 
 --- Copy a fixture project to a temp path
 ---@param name string Name of the fixture project
+---@param dst_name? string Name of the project workdir. Defaults to `name`.
 ---@return string project_path Project workdir
-function M.project(name)
-  local dst = util.path.norm(util.path.join(PROJECTS, name))
+function M.project(name, dst_name)
+  local dst = util.path.norm(util.path.join(PROJECTS, dst_name or name))
   if util.path.exists(util.path.join(dst, ".git")) then
     util.git({ "reset", "--hard", "HEAD" }, { cwd = dst })
     util.git({ "switch", "main" }, { cwd = dst })
@@ -108,11 +109,12 @@ end
 
 --- Copy a fixture project to a temp path and create an autosession for it
 ---@param name string Name of the fixture project
+---@param dst_name? string Name of the project workdir. Defaults to `name`.
 ---@return string session_path Session data file path
 ---@return string project_path Project workdir
 ---@return string project_name Finni project name
-function M.autosession(name)
-  local project_dir = M.project(name)
+function M.autosession(name, dst_name)
+  local project_dir = M.project(name, dst_name)
   local project_name = util.auto.workspace_project_map(rstrip(project_dir, "/") .. "/")
   local src = util.path.join(SESSIONS_SRC, name .. ".json")
   local data = vim.json.decode(
