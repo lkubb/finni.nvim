@@ -240,13 +240,11 @@ function M.try_log_else(inner, msg, success, ...)
     msg[#msg + 1] = err
     ---@diagnostic disable-next-line: undefined-field
     log[msg.level or "error"](unpack(msg))
-    if msg.notify and log.notify_level > vim.log.levels[(msg.level or "error"):upper()] then
-      vim.notify(
-        "[finni] " .. msg[1]:format(unpack(msg, 2)),
-        vim.log.levels[
-          (msg.level --[[@as string]] or "error"):upper()
-        ]
-      )
+    local lvl = vim.log.levels[(msg.level or "error"):upper()]
+    -- The handler only notifies when the message is both logged (lvl >= log.level) and at/above
+    -- notify_level, so cover the exact complement to guarantee a notification without duplicating it.
+    if msg.notify and (lvl < log.level or lvl < log.notify_level) then
+      vim.notify("[finni] " .. msg[1]:format(unpack(msg, 2)), lvl)
     end
     return nil
   end, success, ...)

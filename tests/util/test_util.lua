@@ -152,4 +152,65 @@ T["log"]["try_log_else"] = function(should_err, level)
   end
 end
 
+--- Patch the child's `vim.notify` to record calls in `vim.g._notifications`.
+local function record_notifications()
+  vim.g._notifications = {}
+  ---@diagnostic disable-next-line: duplicate-set-field
+  vim.notify = function(m, l)
+    local notifs = vim.g._notifications
+    notifs[#notifs + 1] = { msg = m, level = l }
+    vim.g._notifications = notifs
+  end
+end
+
+---@param should_err boolean
+---@param level finni.log.ConfigLevel
+T["log"]["notify=true notifies even when the log call is suppressed"] = function(should_err, level)
+  child.lua_func(function()
+    local log = require("finni.log")
+    log.level = vim.log.levels.OFF
+    log.notify_level = vim.log.levels.INFO
+  end)
+  child.lua_func(record_notifications)
+  util.try_log(flaky_func, {
+    "Fudged stuff (%s %s): %s",
+    "hi",
+    "there",
+    notify = true,
+    level = level ~= "error" and level or nil,
+  } --[[@as finni.util.TryLog]], 42, should_err)
+  local notifs = child.g._notifications
+  if should_err then
+    eq(#notifs, 1)
+    ex.match(notifs[1].msg, "^%[finni%] Fudged stuff %(hi there%)")
+    eq(notifs[1].level, vim.log.levels[level:upper()])
+  else
+    ex.none(notifs)
+  end
+end
+
+---@param should_err boolean
+---@param level finni.log.ConfigLevel
+T["log"]["notify=true defers to the log handler when it notifies"] = function(should_err, level)
+  child.lua_func(function()
+    require("finni.log").notify_level = vim.log.levels.TRACE
+  end)
+  child.lua_func(record_notifications)
+  util.try_log(flaky_func, {
+    "Fudged stuff (%s %s): %s",
+    "hi",
+    "there",
+    notify = true,
+    level = level ~= "error" and level or nil,
+  } --[[@as finni.util.TryLog]], 42, should_err)
+  -- The test log handler does not notify; the point is that the fallback must not double up.
+  ex.none(child.g._notifications)
+  local log = child.filter_log({ level = level, pattern = "Fudged stuff" })
+  if should_err then
+    ex.some(log)
+  else
+    ex.none(log)
+  end
+end
+
 return T
