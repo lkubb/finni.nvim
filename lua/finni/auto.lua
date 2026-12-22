@@ -393,12 +393,18 @@ local function stop_monitoring()
   -- TODO: Should we remove buffer context?
 end
 
+-- Deferred monitor setup captures session-specific state. Recreating the
+-- augroup does not change its id, so stale closures are detected by generation.
+local monitor_generation = 0
+
 --- Create hooks that:
 --- 1. When the session is associated with a git repo and gitsigns is available,
 ---    save/detach/reload active autosession on branch changes.
 --- 2. When the global CWD changes, save/detach/reload active autosession.
 ---@param autosession? AutosessionContext Active autosession that should be monitored
 function monitor(autosession)
+  monitor_generation = monitor_generation + 1
+  local generation = monitor_generation
   monitor_group = vim.api.nvim_create_augroup("FinniHooks", { clear = true })
 
   ---@type boolean?
@@ -452,11 +458,17 @@ function monitor(autosession)
     return true
   end
 
+  -- This deferred logic must not run when monitoring was stopped or
+  -- reconfigured (a later monitor() call superseded this closure) in the meantime.
+  local function is_current()
+    return monitor_group ~= nil and generation == monitor_generation
+  end
+
   -- Integrate with GitSigns to watch current branch, but not immediately after start
   -- to avoid race conditions
   vim.defer_fn(function()
-    if not monitor_group then
-      return -- in case we were stopped before this deferred logic had a chance to run
+    if not is_current() then
+      return
     end
     -- If we were not in sync when starting monitoring, try again. We're skipping
     -- the events GitSigns dispatches during startup, but it doesn't send any updates
@@ -464,7 +476,11 @@ function monitor(autosession)
     -- we would miss it and stay out of sync.
     if not gitsigns_in_sync and not check_sync() then
       -- If we're here, we still couldn't sync. Try one last time later.
-      vim.defer_fn(check_sync, 1000)
+      vim.defer_fn(function()
+        if is_current() then
+          check_sync()
+        end
+      end, 1000)
     end
     vim.api.nvim_create_autocmd("User", {
       pattern = "GitSignsUpdate",

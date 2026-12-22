@@ -120,6 +120,27 @@ T["start() in a subdirectory without a session attaches once"] = function()
   eq(auto.info().autosession_config.name, "default")
 end
 
+T["rapid consecutive loads register a single gitsigns watcher"] = function()
+  -- The watcher registration is deferred by 500ms; a quick second load
+  -- must invalidate the first (stale) registration closure.
+  auto.load()
+  auto.load()
+  local function watcher_cnt()
+    return #child.api.nvim_get_autocmds({
+      group = "FinniHooks",
+      event = "User",
+      pattern = "GitSignsUpdate",
+    })
+  end
+  child.wait(function()
+    return watcher_cnt() > 0
+  end, 2000, "GitSigns watcher was never registered")
+  -- Allow a possible straggler registration to fire before counting
+  vim.uv.sleep(600)
+  child.poke_eventloop()
+  eq(watcher_cnt(), 1)
+end
+
 T["migrate_projects reports failed renames as errors"] = function()
   -- Old-layout project dir whose session points at the real (existing) project
   local old_root = vim.fn.tempname()
