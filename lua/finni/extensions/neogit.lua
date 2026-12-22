@@ -15,8 +15,9 @@ local M = {}
 ---@field ft "NeogitStatus"|"NeogitCommitView"
 
 ---@class StatusData
----@field fold_state table<string, table>
----@field view_state table<string, integer>
+---@field fold_state? table<string, table>
+---@field view_state? table<string, integer>
+---@field repo_cwd? string The instance's own cwd; may differ from the window cwd (:lcd)
 
 ---@class Status: BaseView, StatusData
 ---@field ft "NeogitStatus"
@@ -40,20 +41,37 @@ function M.is_win_supported(_winid, bufnr)
 end
 
 ---@param ctx SaveContext
+---@param fallback_cwd string Default repo path to try when the window-local cwd has no instance
 ---@return StatusData
-local function save_status(ctx)
-  local buf = require("neogit.buffers.status").instance(ctx.cwd)
+local function save_status(ctx, fallback_cwd)
+  local status = require("neogit.buffers.status")
+  -- The instance registry is keyed by the cwd neogit sets on the status window;
+  -- running :lcd/:cd inside it (or showing the buffer in another window) breaks
+  -- the lookup, so verify by buffer handle and try the default repo as fallback.
+  local buf = status.instance(ctx.cwd)
+  if not buf or (buf.buffer and buf.buffer.handle ~= ctx.bufnr) then
+    local cand = status.instance(fallback_cwd)
+    if cand and cand.buffer and cand.buffer.handle == ctx.bufnr then
+      buf = cand
+    end
+  end
+  if not buf then
+    -- Degrade to restoring the window without fold/view state instead of erroring
+    return {}
+  end
   if not buf.buffer then
     -- unfocused, neogit saves this data on the instance
     return {
       fold_state = buf.fold_state,
       view_state = buf.view_state,
+      repo_cwd = buf.cwd,
     }
   end
   return {
     -- Cannot rely on buffer:cursor_line, it targets the current buffer.
     fold_state = buf.buffer.ui:get_fold_state(),
     view_state = buf.buffer:save_view(),
+    repo_cwd = buf.cwd,
   }
 end
 
@@ -79,7 +97,7 @@ function M.save_win(winid)
   local ctx = { bufnr = bufnr, cwd = cwd, winid = winid }
   local sav ---@type View
   if ft == "NeogitStatus" then
-    sav = save_status(ctx)
+    sav = save_status(ctx, default_cwd)
   elseif ft == "NeogitCommitView" then
     sav = save_commit()
   -- elseif ft == "NeogitLogView" then
@@ -96,12 +114,11 @@ end
 ---@param win layout.WinInfo
 local function open_status(config, win)
   ---@cast ngrepo NeogitRepo
-  local repo = ngrepo.instance(config.cwd)
-  local buf = require("neogit.buffers.status").new(
-    require("neogit.config").values,
-    repo.worktree_root,
-    config.cwd
-  )
+  -- Recreate for the instance's own cwd: the window cwd may have been changed (:lcd)
+  local cwd = config.repo_cwd or config.cwd
+  local repo = ngrepo.instance(cwd)
+  local buf =
+    require("neogit.buffers.status").new(require("neogit.config").values, repo.worktree_root, cwd)
   ---@diagnostic disable-next-line: need-check-nil
   local cursor_line = win.view and win.view.lnum or win.cursor[1]
   buf.fold_state, buf.view_state, buf.cursor_state =

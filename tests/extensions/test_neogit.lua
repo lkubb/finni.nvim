@@ -61,6 +61,24 @@ T["status view"] = function()
   run_assertions()
 end
 
+T["status view survives a changed window-local cwd"] = function()
+  child.cmd("Neogit")
+  child.screen_contains({ "Recent Commits", "Unstaged changes", "Staged changes", "Unmerged into" })
+  -- Breaks neogit's cwd-keyed instance lookup; the extension must fall back
+  -- instead of erroring (which would drop the window from the session)
+  child.cmd("lcd lua")
+  sess.save("neogit")
+  none(child.filter_log({ level = "error" }))
+  child.restart()
+  sess.load("neogit")
+  none(child.filter_log({ level = "error" }))
+  eq(#child.api.nvim_list_tabpages(), 2)
+  eq(child.bo.ft, "NeogitStatus")
+  child.wait(function()
+    return child.get_screentext():find("Head:") ~= nil
+  end, 10000, "Status view was not populated")
+end
+
 T["commit view"] = function()
   -- Setup Neogit window, ensure we're in a constant position and save session
   -- Note: This test requires a fully cloned `finni.nvim` repo, not a shallow one.
