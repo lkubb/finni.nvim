@@ -26,6 +26,7 @@ if #vim.api.nvim_list_uis() == 0 then
       "gitsigns.nvim",
       "mini.nvim",
       "neogit",
+      "nvim-dap",
       "plenary.nvim",
       "snacks.nvim",
       "telescope.nvim",

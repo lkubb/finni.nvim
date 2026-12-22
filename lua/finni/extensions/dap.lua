@@ -34,20 +34,23 @@ function M.on_post_load(data)
   local cur_bufnr = vim.api.nvim_get_current_buf()
   local view = vim.fn.winsaveview()
 
-  for _, bp in ipairs(data.breakpoints or {}) do
-    local bufnr = vim.fn.bufadd(bp.filename)
-    if not vim.api.nvim_buf_is_loaded(bufnr) then
-      vim.fn.bufload(bufnr)
+  require("finni.util").try_finally(function()
+    for _, bp in ipairs(data.breakpoints or {}) do
+      local bufnr = vim.fn.bufadd(bp.filename)
+      if not vim.api.nvim_buf_is_loaded(bufnr) then
+        vim.fn.bufload(bufnr)
+      end
+      vim.api.nvim_win_set_buf(0, bufnr)
+      local set_cursor = pcall(vim.api.nvim_win_set_cursor, 0, { bp.line, 0 })
+      if set_cursor then
+        set_bp(bp.condition, bp.hitCondition, bp.logMessage)
+      end
     end
-    vim.api.nvim_win_set_buf(0, bufnr)
-    local set_cursor = pcall(vim.api.nvim_win_set_cursor, 0, { bp.line, 0 })
-    if set_cursor then
-      set_bp(bp.condition, bp.hitCondition, bp.logMessage)
-    end
-  end
-
-  vim.api.nvim_win_set_buf(0, cur_bufnr)
-  vim.fn.winrestview(view)
+  end, function()
+    -- A mid-loop error would otherwise leave the window on a breakpoint buffer
+    vim.api.nvim_win_set_buf(0, cur_bufnr)
+    vim.fn.winrestview(view)
+  end)
 end
 
 return M
