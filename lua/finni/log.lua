@@ -201,7 +201,7 @@ local function fmt(level, msg, ...)
         {
           orig_src_path = orig_src_path,
           orig_src_line = orig_src_line,
-          rendered = rendered,
+          err = rendered,
           msg = vim.inspect(msg),
           args = vim.inspect(args),
         }
