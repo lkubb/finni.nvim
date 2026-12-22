@@ -86,20 +86,9 @@ end
 local function get_session(name, opts, tabid)
   local session_file, state_dir, context_dir =
     util.path.get_session_paths(name, opts.dir or Config.session.dir)
-  ---@type Session.InitOptsWithMeta
-  local session_opts = {
-    autosave_enabled = opts.autosave_enabled,
-    autosave_interval = opts.autosave_interval,
-    autosave_notify = opts.autosave_notify,
-    on_attach = opts.on_attach,
-    on_detach = opts.on_detach,
-    buf_filter = opts.buf_filter,
-    modified = opts.modified,
-    options = opts.options,
-    tab_buf_filter = opts.tab_buf_filter,
-    meta = opts.meta,
-  }
-  local attached = find_attached(name, { dir = opts.dir }, tabid, session_file, state_dir)
+  local session_opts = Session.init_opts(opts)
+  local attached =
+    find_attached(name, { dir = opts.dir }, tabid, session_file, state_dir, context_dir)
   if attached then
     attached:update(session_opts)
     return attached, true

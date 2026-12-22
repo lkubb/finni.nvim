@@ -40,6 +40,38 @@ T["autosave_enabled saves when force-quitting"] = function()
   match(child.get_buftext(), "hello world")
 end
 
+T["save passes snapshot content options to the session"] = function()
+  child.cmd("edit LICENSE")
+  sess.save(
+    "test_session",
+    { attach = true, local_marks = true, jumps = true, changelist = true, search_history = true }
+  )
+  local info = child.lua_func(function()
+    return require("finni.core.session").get_named("test_session"):info()
+  end)
+  eq(info.local_marks, true)
+  eq(info.jumps, true)
+  eq(info.changelist, true)
+  eq(info.search_history, true)
+end
+
+T["autosave preserves snapshot content options"] = function()
+  child.cmd("edit LICENSE")
+  child.api.nvim_buf_set_mark(0, "m", 3, 2, {})
+  sess.save(
+    "test_session",
+    { attach = true, autosave_enabled = true, local_marks = true, changelist = true }
+  )
+  -- The detach autosave must honor the content options passed when attaching,
+  -- otherwise it overwrites the session file without e.g. the saved marks
+  child.cmd("edit Makefile")
+  sess.detach()
+  child.restart()
+  sess.load("test_session")
+  child.cmd("edit LICENSE")
+  eq(child.api.nvim_buf_get_mark(0, "m"), { 3, 2 })
+end
+
 -- Test for :qa with modifications, not yet implemented in finni
 
 -- T["autosave_enabled allows to leave with modifications without bang"] = function()

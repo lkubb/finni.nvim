@@ -129,27 +129,7 @@ local function get_autosess(ctx, opts)
   local session_file, state_dir, context_dir =
     util.path.get_autosession_paths(ctx.name, ctx.project.data_dir)
 
-  return Session.create_new(ctx.name, session_file, state_dir, context_dir, {
-    autosave_enabled = opts.autosave_enabled,
-    autosave_interval = opts.autosave_interval,
-    autosave_notify = opts.autosave_notify,
-    on_attach = opts.on_attach,
-    on_detach = opts.on_detach,
-    buf_filter = opts.buf_filter,
-    modified = opts.modified,
-    options = opts.options,
-    tab_buf_filter = opts.tab_buf_filter,
-    meta = opts.meta,
-    jumps = opts.jumps,
-    changelist = opts.changelist,
-    local_marks = opts.local_marks,
-    global_marks = opts.global_marks,
-    command_history = opts.command_history,
-    search_history = opts.search_history,
-    input_history = opts.input_history,
-    expr_history = opts.expr_history,
-    debug_history = opts.debug_history,
-  })
+  return Session.create_new(ctx.name, session_file, state_dir, context_dir, Session.init_opts(opts))
 end
 
 --- Get the autosession configuration for an explicit project/session name pair.
@@ -316,27 +296,13 @@ function M.load(autosession, opts)
     -- No need to suppress DirChangedPre/DirChanged handling below because
     -- we already detached an active session and the new directory matches the session.
     vim.api.nvim_set_current_dir(autosession.root)
-    session = Session.create_new(autosession.name, session_file, state_dir, context_dir, {
-      autosave_enabled = load_opts.autosave_enabled,
-      autosave_interval = load_opts.autosave_interval,
-      autosave_notify = load_opts.autosave_notify,
-      on_attach = load_opts.on_attach,
-      on_detach = load_opts.on_detach,
-      buf_filter = load_opts.buf_filter,
-      modified = load_opts.modified,
-      options = load_opts.options,
-      tab_buf_filter = load_opts.tab_buf_filter,
-      meta = load_opts.meta,
-      jumps = load_opts.jumps,
-      changelist = load_opts.changelist,
-      local_marks = load_opts.local_marks,
-      global_marks = load_opts.global_marks,
-      command_history = load_opts.command_history,
-      search_history = load_opts.search_history,
-      input_history = load_opts.input_history,
-      expr_history = load_opts.expr_history,
-      debug_history = load_opts.debug_history,
-    })
+    session = Session.create_new(
+      autosession.name,
+      session_file,
+      state_dir,
+      context_dir,
+      Session.init_opts(load_opts)
+    )
   end
   session = session:attach() -- luacheck: ignore
 end

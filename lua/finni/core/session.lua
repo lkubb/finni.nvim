@@ -46,6 +46,49 @@ local IdleSession = {} ---@diagnostic disable-line: assign-type-mismatch,missing
 ---@type ActiveSession<T> ---@diagnostic disable-line generic-constraint-mismatch
 local ActiveSession = {} ---@diagnostic disable-line: assign-type-mismatch,missing-fields
 
+--- All options that configure a session's behavior and the contents of its snapshots.
+--- They can be passed at creation and update time and are forwarded to snapshot
+--- creation on every (auto)save.
+--- Single source of truth: every site that copies session options between tables
+--- derives from this list (together with `M.init_opts`), otherwise newly added
+--- options get silently dropped somewhere along the way.
+local SESSION_OPTS = {
+  -- Session handling
+  "autosave_enabled",
+  "autosave_interval",
+  "autosave_notify",
+  "meta",
+  -- snapshot.CreateOpts part. These can be defined even when loading to be able
+  -- to configure later saves. They currently don't affect loading though.
+  "modified",
+  "options",
+  "buf_filter",
+  "tab_buf_filter",
+  "changelist",
+  "jumps",
+  "global_marks",
+  "local_marks",
+  "command_history",
+  "search_history",
+  "input_history",
+  "expr_history",
+  "debug_history",
+}
+
+--- Extract session init/update options (+ attach/detach hooks) from a larger
+--- option table like SaveOpts/LoadOpts.
+---@param opts table Table to extract the options from
+---@return Session.InitOptsWithMeta session_opts
+function M.init_opts(opts)
+  local extracted = {}
+  for _, opt in ipairs(SESSION_OPTS) do
+    extracted[opt] = opts[opt]
+  end
+  extracted.on_attach = opts.on_attach
+  extracted.on_detach = opts.on_detach
+  return extracted
+end
+
 ---@generic T: Session.Target
 function Session.new(name, session_file, state_dir, context_dir, opts, tabid, needs_restore)
   if tabid == true then
@@ -58,28 +101,6 @@ function Session.new(name, session_file, state_dir, context_dir, opts, tabid, ne
     session_file = session_file,
     state_dir = state_dir,
     context_dir = context_dir,
-    -- We need to query defaults for these values during load since we cannot
-    -- dynamically reconfigure them easily
-    autosave_enabled = util.opts.coalesce("autosave_enabled", false, opts, Config.session), ---@diagnostic disable-line: assign-type-mismatch
-    autosave_interval = opts.autosave_interval or Config.session.autosave_interval,
-    autosave_notify = opts.autosave_notify,
-    meta = opts.meta,
-    -- snapshot.CreateOpts part
-    modified = opts.modified,
-    -- These can be defined even when loading to be able to configure autosave settings.
-    -- They currently don't affect loading though.
-    options = opts.options,
-    buf_filter = opts.buf_filter,
-    tab_buf_filter = opts.tab_buf_filter,
-    changelist = opts.changelist,
-    jumps = opts.jumps,
-    global_marks = opts.global_marks,
-    local_marks = opts.local_marks,
-    command_history = opts.command_history,
-    search_history = opts.search_history,
-    input_history = opts.input_history,
-    expr_history = opts.expr_history,
-    debug_history = opts.debug_history,
     -- internals
     name = name,
     tabid = tabid ~= true and tabid or nil,
@@ -88,6 +109,13 @@ function Session.new(name, session_file, state_dir, context_dir, opts, tabid, ne
     _on_attach = {},
     _on_detach = {},
   }
+  for _, opt in ipairs(SESSION_OPTS) do
+    config[opt] = opts[opt] ---@diagnostic disable-line: no-unknown
+  end
+  -- We need to query defaults for these values during load since we cannot
+  -- dynamically reconfigure them easily
+  config.autosave_enabled = util.opts.coalesce("autosave_enabled", false, opts, Config.session) ---@diagnostic disable-line: assign-type-mismatch
+  config.autosave_interval = opts.autosave_interval or Config.session.autosave_interval
   ---@type PendingSession<T>|IdleSession<T>
   local self
   if needs_restore then ---@diagnostic disable-line: unnecessary-if
@@ -119,28 +147,7 @@ function Session.from_snapshot(name, session_file, state_dir, context_dir, opts)
   if not snapshot then
     return
   end
-  ---@type Session.InitOptsWithMeta
-  local session_opts = {
-    autosave_enabled = opts.autosave_enabled,
-    autosave_interval = opts.autosave_interval,
-    autosave_notify = opts.autosave_notify,
-    on_attach = opts.on_attach,
-    on_detach = opts.on_detach,
-    buf_filter = opts.buf_filter,
-    modified = opts.modified,
-    options = opts.options,
-    tab_buf_filter = opts.tab_buf_filter,
-    meta = opts.meta,
-    changelist = opts.changelist,
-    jumps = opts.jumps,
-    global_marks = opts.global_marks,
-    local_marks = opts.local_marks,
-    command_history = opts.command_history,
-    search_history = opts.search_history,
-    input_history = opts.input_history,
-    expr_history = opts.expr_history,
-    debug_history = opts.debug_history,
-  }
+  local session_opts = M.init_opts(opts)
   -- `snapshot.tab_scoped or nil` tripped up emmylua
   if snapshot.tab_scoped then
     return Session.new(name, session_file, state_dir, context_dir, session_opts, true, true),
@@ -158,26 +165,7 @@ end
 function Session:update(opts)
   local update_autosave = false
   vim
-    .iter({ ---@diagnostic disable-line: redundant-parameter
-      "autosave_enabled",
-      "autosave_interval",
-      "autosave_notify",
-      "meta",
-      "modified",
-      "options",
-      "buf_filter",
-      "tab_buf_filter",
-      "changelist",
-      "jumps",
-      "global_marks",
-      "local_marks",
-      "history",
-      "command_history",
-      "search_history",
-      "input_history",
-      "expr_history",
-      "debug_history",
-    })
+    .iter(SESSION_OPTS) ---@diagnostic disable-line: redundant-parameter
     :each(function(attr)
       if opts[attr] ~= nil and self[attr] ~= opts[attr] then
         self[attr] = opts[attr]
@@ -248,63 +236,24 @@ function Session:is_attached()
 end
 
 function Session:opts()
-  return {
-    -- Snapshot options
-    modified = self.modified,
-    options = self.options,
-    buf_filter = self.buf_filter,
-    tab_buf_filter = self.tab_buf_filter,
-    changelist = self.changelist,
-    jumps = self.jumps,
-    global_marks = self.global_marks,
-    local_marks = self.local_marks,
-    command_history = self.command_history,
-    search_history = self.search_history,
-    input_history = self.input_history,
-    expr_history = self.expr_history,
-    debug_history = self.debug_history,
-    -- Information for hooks
-    --   1. Session handling info
-    autosave_enabled = self.autosave_enabled,
-    autosave_interval = self.autosave_interval,
-    autosave_notify = self.autosave_notify,
-    --   2. Metadata
-    meta = self.meta,
+  local opts = {
+    -- Paths, as information for hooks
     session_file = self.session_file,
     state_dir = self.state_dir,
     context_dir = self.context_dir,
   }
+  for _, opt in ipairs(SESSION_OPTS) do
+    opts[opt] = self[opt] ---@diagnostic disable-line: no-unknown
+  end
+  return opts
 end
 
 function Session:info()
-  return {
-    -- Snapshot options
-    modified = self.modified,
-    options = self.options,
-    buf_filter = self.buf_filter,
-    tab_buf_filter = self.tab_buf_filter,
-    changelist = self.changelist,
-    jumps = self.jumps,
-    global_marks = self.global_marks,
-    local_marks = self.local_marks,
-    command_history = self.command_history,
-    search_history = self.search_history,
-    input_history = self.input_history,
-    expr_history = self.expr_history,
-    debug_history = self.debug_history,
-    -- Session handling
-    autosave_enabled = self.autosave_enabled,
-    autosave_interval = self.autosave_interval,
-    autosave_notify = self.autosave_notify,
-    -- Metadata
+  return vim.tbl_extend("error", self:opts(), {
     name = self.name,
     tabid = self.tabid,
     tab_scoped = self.tab_scoped,
-    meta = self.meta,
-    session_file = self.session_file,
-    state_dir = self.state_dir,
-    context_dir = self.context_dir,
-  }
+  }) --[[@as ActiveSessionInfo]]
 end
 
 function Session:delete(opts)
