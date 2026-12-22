@@ -230,7 +230,7 @@ function M.run(params)
   if func.args then
     -- Put kwargs behind the declared positionals and unpack with explicit
     -- bounds: missing positionals are padded with nil, extra ones dropped.
-    local callargs = parsed.args
+    local callargs = parsed.args ---@type table<integer, boolean|string|number|table>
     callargs[#func.args + 1] = func.kwargs and parsed.kwargs
     ret = func.func(unpack(callargs, 1, #func.args + 1))
   else

@@ -46,8 +46,8 @@ T["pre hooks don't fire unrelated User autocmds"] = function()
       end,
     })
   end)
-  ext.dispatch("pre_save", "testsession", {})
-  ext.dispatch("post_save", "testsession", {})
+  ext.dispatch("pre_save", "testsession", {}) ---@diagnostic disable-line: param-type-mismatch
+  ext.dispatch("post_save", "testsession", {}) ---@diagnostic disable-line: param-type-mismatch
   child.wait(function()
     return vim.list_contains(child.g.user_events, "FinniSaved")
   end, 2000, "FinniSaved was never fired")
