@@ -83,7 +83,8 @@ local function parse_jumplist(winid, tabnr, winnr, buflist)
         jump.lnum,
         jump.col,
       }
-    elseif i < current_pos then
+    elseif i - 1 < current_pos then
+      -- i is 1-based, current_pos is 0-based
       filtered_before = filtered_before + 1
     end
   end

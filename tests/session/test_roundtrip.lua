@@ -37,10 +37,6 @@ local function read_session(session_file)
 end
 
 --- Remove fields that are expected to differ between save cycles.
---- Currently, the restored jumplist of a *visible* window is not reproduced
---- faithfully (known issue: the shada-based replay drifts, cf. the jumplist
---- off-by-one bug) - unrelated to hidden-buffer passthrough. Re-include jumps
---- in the comparison once jumplist restoration is fixed.
 ---@param ss finni.core.Snapshot
 ---@param node any Window layout tree node
 local function normalize_win(ss, node)
@@ -48,7 +44,12 @@ local function normalize_win(ss, node)
     return
   end
   if node.bufname ~= nil then
-    node.jumps = nil
+    -- Jumplist entries reference buflist indices, whose order is normalized below
+    if node.jumps then
+      for _, jump in ipairs(node.jumps[1]) do
+        jump[1] = ss.buflist[jump[1]] or jump[1]
+      end
+    end
     -- The alt field is an index into buflist, whose order is normalized below
     if type(node.alt) == "number" then
       node.alt = ss.buflist[node.alt]
@@ -61,9 +62,6 @@ local function normalize_win(ss, node)
 end
 
 --- Normalize fields that are expected to differ between save cycles:
---- - Window jumplists of visible windows are not reproduced faithfully yet
----   (known issue: the shada-based replay drifts, cf. the jumplist off-by-one
----   bug). Re-include them once jumplist restoration is fixed.
 --- - Buffer re-creation order after a restore does not match the original
 ---   bufnr order (eager window buffers and force-restored alternate buffers
 ---   are created before deferred hidden ones), so the buffers/buflist arrays

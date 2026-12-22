@@ -88,6 +88,30 @@ T["save jumplist"]["single file"] = function()
   eq(pos, 0)
 end
 
+T["save jumplist"]["unnamed buffer entry before current position"] = function()
+  child.go.hidden = true
+  child.cmd("edit LICENSE")
+  child.type_keys("gg")
+  child.type_keys("G") -- entry LICENSE:1
+  child.cmd("enew")
+  child.api.nvim_buf_set_lines(0, 0, -1, false, { "a", "b", "c", "d", "e" })
+  child.type_keys("4j")
+  child.cmd("edit LICENSE") -- entry <unnamed>:5
+  child.type_keys("gg") -- entry LICENSE:21, drops LICENSE:1
+  child.type_keys("<C-o>") -- appends LICENSE:1, back on the LICENSE:21 entry
+  local jumps, pos = getjumps()
+  eq(jumps, { { "", 5 }, { "LICENSE", 21 }, { "LICENSE", 1 } })
+  eq(pos, 1)
+
+  -- The unnamed entry cannot be restored and is dropped. The position must
+  -- still point at the LICENSE:21 entry after the reload.
+  reload({ jumps = true })
+  eq(child.api.nvim_win_get_cursor(0), { 21, 0 })
+  jumps, pos = getjumps()
+  eq(jumps, { { "LICENSE", 21 }, { "LICENSE", 1 } })
+  eq(pos, 0)
+end
+
 T["save jumplist"]["two files"] = function()
   local expected = setup_license_jmp()
   child.cmd("edit .gitignore")
