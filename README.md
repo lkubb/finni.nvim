@@ -1078,9 +1078,9 @@ Configure plugin logging.
 
   </summary>
 
-* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -3478,6 +3478,42 @@ detached properly before attaching to avoid losing their state.
 
 </details>
 
+<a id="finni.core.ActiveSession:detach()"></a>
+<details>
+  <summary>
+
+#### ActiveSession:detach(`reason`, `opts`)
+
+  </summary>
+
+Detach from this session. Detaching a session that is not (or no longer)
+attached is a no-op that returns the session unchanged, so stale references
+are harmless. The session is deregistered before any side effects run, so
+`is_attached()` reports false inside detach hooks.
+@param self ActiveSession<T>
+
+**Parameters:**
+  * **reason**? `(`[`finni.core.Session.DetachReasonBuiltin`](<#finni.core.Session.DetachReasonBuiltin>)`|string)`\
+    A reason for detaching, also passed to detach hooks. Defaults to `request`.
+    Only inbuilt reasons influence behavior by default.
+
+  * **opts**? `(`[`finni.core.Session.DetachOpts`](<#finni.core.Session.DetachOpts>)` & `[`finni.core.PassthroughOpts`](<#finni.core.PassthroughOpts>)`)`\
+    Influence side effects. `reset` removes all associated resources.
+    `save` overrides autosave behavior.
+
+    Table fields:
+
+    * **reset**? `boolean`\
+      When detaching a session in the process, unload associated resources/reset
+      everything during the operation when restoring a snapshot.
+    * **save**? `boolean`\
+      Save/override autosave config for affected sessions before the operation
+
+**Returns:** **idle_session** [`finni.core.IdleSession`](<#finni.core.IdleSession>)\
+Same data table, but now representing an idle session again.
+
+</details>
+
 <a id="finni.core.ActiveSession:save()"></a>
 <details>
   <summary>
@@ -3517,147 +3553,6 @@ in `opts` are overridden with ones configured for the session.
       Notify on success
   * **force**? `boolean`\
     Force snapshot to be saved, regardless of autosave config
-
-</details>
-
-<a id="finni.core.ActiveSession:detach()"></a>
-<details>
-  <summary>
-
-#### ActiveSession:detach(`reason`, `opts`)
-
-  </summary>
-
-Detach from this session. Ensure the session is attached before trying to detach,
-otherwise you'll receive an error.
-Hint: If you are sure the session should be attached, but still receive an error,
-ensure that you call `detach()` on the specific session instance you called `:attach()` on before, not a copy.
-@param self ActiveSession<T>
-
-**Parameters:**
-  * **reason** `(`[`finni.core.Session.DetachReasonBuiltin`](<#finni.core.Session.DetachReasonBuiltin>)`|string)`\
-    A reason for detaching, also passed to detach hooks.
-    Only inbuilt reasons influence behavior by default.
-
-  * **opts** `(`[`finni.core.Session.DetachOpts`](<#finni.core.Session.DetachOpts>)` & `[`finni.core.PassthroughOpts`](<#finni.core.PassthroughOpts>)`)`\
-    Influence side effects. `reset` removes all associated resources.
-    `save` overrides autosave behavior.
-
-    Table fields:
-
-    * **reset**? `boolean`\
-      When detaching a session in the process, unload associated resources/reset
-      everything during the operation when restoring a snapshot.
-    * **save**? `boolean`\
-      Save/override autosave config for affected sessions before the operation
-
-**Returns:** **idle_session** [`finni.core.IdleSession`](<#finni.core.IdleSession>)\
-Same data table, but now representing an idle session again.
-
-</details>
-
-<a id="finni.core.ActiveSession:forget()"></a>
-<details>
-  <summary>
-
-#### ActiveSession:forget(`self`)
-
-  </summary>
-
-Mark a **tab** session as invalid (i.e. remembered as attached, but its tab is gone).
-Removes associated resources, skips autosave.
-
-**Parameters:**
-  * **self** [`finni.core.ActiveSession`](<#finni.core.ActiveSession>)`<`[`finni.core.Session.TabTarget`](<#finni.core.Session.TabTarget>)`>`\
-    Active **tab** session to forget about. Errors if attempted with global sessions.
-
-    Table fields:
-
-    * **session_file** `string`\
-      Path to the session file
-    * **state_dir** `string`\
-      Path to the directory holding session-associated data
-    * **context_dir** `string`\
-      Directory for shared state between all sessions in the same context
-      (`dir` for manual sessions, project dir for autosessions)
-    * **autosave_enabled** `boolean`\
-      Autosave this attached session in intervals and when detaching
-    * **autosave_interval** `integer`\
-      Seconds between autosaves of this session, if enabled.
-    * **autosave_notify**? `boolean`\
-      Trigger a notification when autosaving this session. Defaults to true.
-    * **on_attach**? [`finni.core.Session.AttachHook`](<#finni.core.Session.AttachHook>)\
-      A function that's called when attaching to this session. No global default.
-    * **on_detach**? [`finni.core.Session.DetachHook`](<#finni.core.Session.DetachHook>)\
-      A function that's called when detaching from this session. No global default.
-    * **meta**? `table`\
-      External data remembered in association with this session. Useful to build on top of the core API.
-    * **options**? `string[]`\
-      Save and restore these Neovim (global|buffer|tab|window) options.
-    * **buf_filter**? [`finni.BufFilter`](<#finni.BufFilter>)\
-      Function that decides whether a buffer should be included in a snapshot.
-    * **tab_buf_filter**? [`finni.TabBufFilter`](<#finni.TabBufFilter>)\
-      Function that decides whether a buffer should be included in a tab-scoped snapshot.
-      `buf_filter` is called first, this is to refine acceptable buffers only.
-    * **modified**? `(boolean|"auto")`\
-      Save/load modified buffers and their undo history.
-      If set to `auto` (default), does not save, but still restores modified buffers.
-    * **jumps**? `boolean`\
-      Save/load window-specific jumplists, including current position
-      (yes, for **all windows**, not just the active one like with ShaDa).
-      If set to `auto` (default), does not save, but still restores saved jumplists.
-    * **changelist**? `boolean`\
-      Save/load buffer-specific changelist (all buffers) and
-      changelist position (visible buffers only).
-
-      **Important**: Enabling this causes **buffer-local marks to be cleared** during restoration.
-      Consider tracking `local_marks` in addition to this.
-    * **global_marks**? `(boolean|"auto")`\
-      Save/load global marks (A-Z, not 0-9 currently).
-      If set to `auto` (default), defers to the `session.global_marks` config value.
-
-      _Only in global sessions._
-    * **local_marks**? `boolean`\
-      Save/load buffer-specific (local) marks.
-
-      **Note**: Enable this if you track the `changelist`.
-    * **search_history**? `(integer|boolean)`\
-      Maximum number of search history items to persist. Defaults to false.
-      If set to `true`, maps to the `'history'` option.
-
-      _Only in global sessions._
-    * **command_history**? `(integer|boolean)`\
-      Maximum number of command history items to persist. Defaults to false.
-      If set to `true`, maps to the `'history'` option.
-
-      _Only in global sessions._
-    * **input_history**? `(integer|boolean)`\
-      Maximum number of input history items to persist. Defaults to false.
-      If set to `true`, maps to the `'history'` option.
-
-      _Only in global sessions._
-    * **expr_history**? `boolean`\
-      Persist expression history. Defaults to false.
-      **Note**: Cannot set limit (currently), no direct support by neovim.
-
-      _Only in global sessions._
-    * **debug_history**? `boolean`\
-      Persist debug history. Defaults to false.
-      **Note**: Cannot set limit (currently), no direct support by neovim.
-
-      _Only in global sessions._
-    * **tab_scoped** `boolean`
-    * **tabid**? [`finni.core.TabID`](<#finni.core.TabID>)
-    * **name** `string`
-    * **_on_attach** [`finni.core.Session.AttachHook`](<#finni.core.Session.AttachHook>)`[]`
-    * **_on_detach** [`finni.core.Session.DetachHook`](<#finni.core.Session.DetachHook>)`[]`
-    * **_aug** `integer`\
-      Neovim augroup for this session
-    * **_timer**? `uv.uv_timer_t`\
-      Autosave timer, if enabled
-    * **_setup_autosave** `fun(self: `[`finni.core.ActiveSession`](<#finni.core.ActiveSession>)`<`[`finni.core.Session.TabTarget`](<#finni.core.Session.TabTarget>)`>)`
-
-**Returns:** **idle_session** [`finni.core.IdleSession`](<#finni.core.IdleSession>)`<`[`finni.core.Session.TabTarget`](<#finni.core.Session.TabTarget>)`>`
 
 </details>
 
@@ -4157,6 +4052,35 @@ reason `displaced` and without saving. Ensure colliding sessions are
 detached properly before attaching to avoid losing their state.
 
 **Returns:** [`finni.core.ActiveSession`](<#finni.core.ActiveSession>)
+
+</details>
+
+<a id="finni.core.IdleSession:detach()"></a>
+<details>
+  <summary>
+
+#### IdleSession:detach(`reason`, `opts`)
+
+  </summary>
+
+Detaching a session that is not attached is a no-op returning the session unchanged.
+
+**Parameters:**
+  * **reason**? `(`[`finni.core.Session.DetachReasonBuiltin`](<#finni.core.Session.DetachReasonBuiltin>)`|string)`\
+    Ignored for idle sessions
+
+  * **opts**? `(`[`finni.core.Session.DetachOpts`](<#finni.core.Session.DetachOpts>)` & `[`finni.core.PassthroughOpts`](<#finni.core.PassthroughOpts>)`)`\
+    Ignored for idle sessions
+
+    Table fields:
+
+    * **reset**? `boolean`\
+      When detaching a session in the process, unload associated resources/reset
+      everything during the operation when restoring a snapshot.
+    * **save**? `boolean`\
+      Save/override autosave config for affected sessions before the operation
+
+**Returns:** **self** [`finni.core.IdleSession`](<#finni.core.IdleSession>)
 
 </details>
 
@@ -4713,7 +4637,7 @@ Options for detaching sessions
 <a id="finni.core.Session.DetachReasonBuiltin"></a>
 ### `finni.core.Session.DetachReasonBuiltin` (Alias)
 
-**Type:** `("delete"|"load"|"quit"|"request"|"save"|"tab_closed")`
+**Type:** `("delete"|"displaced"|"load"|"quit"|"request"|"save"|"tab_closed")`
 
 Detach reasons are passed to avoid unintended side effects during operations. They are passed to
 detach hooks as well. These are the ones built in to the core session handling.
@@ -5265,6 +5189,14 @@ Nvim tab ID
 Nvim window ID
 
 
+<a id="finni.log.ConfigLevel"></a>
+### `finni.log.ConfigLevel` (Alias)
+
+**Type:** `("trace"|"debug"|"info"|"warn"|"error"|"off")`
+
+Log level name in lowercase, for user config
+
+
 <a id="finni.log.Level"></a>
 ### `finni.log.Level` (Alias)
 
@@ -5705,9 +5637,9 @@ Configure plugin logging
 
 **Fields:**
 
-* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
+* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`

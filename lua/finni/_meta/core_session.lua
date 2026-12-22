@@ -78,7 +78,7 @@
 
 --- Detach reasons are passed to avoid unintended side effects during operations. They are passed to
 --- detach hooks as well. These are the ones built in to the core session handling.
----@alias Session.DetachReasonBuiltin "delete"|"load"|"quit"|"request"|"save"|"tab_closed"
+---@alias Session.DetachReasonBuiltin "delete"|"displaced"|"load"|"quit"|"request"|"save"|"tab_closed"
 
 --- Options for basic snapshot restoration (different from session loading!).
 --- Note that `reset` here does not handle detaching other active sessions,
@@ -254,6 +254,12 @@ local IdleSession = {}
 ---@return ActiveSession<T>
 function IdleSession:attach() end
 
+--- Detaching a session that is not attached is a no-op returning the session unchanged.
+---@param reason? Session.DetachReasonBuiltin|string Ignored for idle sessions
+---@param opts? Session.DetachOpts & PassthroughOpts Ignored for idle sessions
+---@return IdleSession<T> self
+function IdleSession:detach(reason, opts) end
+
 --- Save this session following its configured configuration.
 --- Note: Any save configuration must be applied via `Session.update(opts)` before
 --- callig this method since all session-specific options that might be contained
@@ -273,10 +279,8 @@ function IdleSession:save(opts) end
 --- Autosave this attached session in intervals and when detaching
 ---@field autosave_interval integer #
 --- Seconds between autosaves of this session, if enabled.
----@field _aug integer #
---- Neovim augroup for this session
 ---@field _timer uv.uv_timer_t? #
---- Autosave timer, if enabled
+--- Autosave timer, if enabled. Stopped and closed on detach.
 ---@field private _setup_autosave fun(self: ActiveSession<T>): nil
 local ActiveSession = {}
 
@@ -285,15 +289,15 @@ local ActiveSession = {}
 --- Force snapshot to be saved, regardless of autosave config
 function ActiveSession:autosave(opts, force) end
 
---- Detach from this session. Ensure the session is attached before trying to detach,
---- otherwise you'll receive an error.
---- Hint: If you are sure the session should be attached, but still receive an error,
---- ensure that you call `detach()` on the specific session instance you called `:attach()` on before, not a copy.
+--- Detach from this session. Detaching a session that is not (or no longer)
+--- attached is a no-op that returns the session unchanged, so stale references
+--- are harmless. The session is deregistered before any side effects run, so
+--- `is_attached()` reports false inside detach hooks.
 --@param self ActiveSession<T>
----@param reason Session.DetachReasonBuiltin|string #
---- A reason for detaching, also passed to detach hooks.
+---@param reason? Session.DetachReasonBuiltin|string #
+--- A reason for detaching, also passed to detach hooks. Defaults to `request`.
 --- Only inbuilt reasons influence behavior by default.
----@param opts Session.DetachOpts & PassthroughOpts #
+---@param opts? Session.DetachOpts & PassthroughOpts #
 --- Influence side effects. `reset` removes all associated resources.
 --- `save` overrides autosave behavior.
 ---@return IdleSession<T> idle_session #
@@ -301,13 +305,6 @@ function ActiveSession:autosave(opts, force) end
 function ActiveSession:detach(reason, opts) end
 -- Note: In unions of e.g. ActiveSession<Session.TabTarget>|ActiveSession<Session.GlobalTarget>, the return type is wrongly
 -- inferred as IdleSession<Session.TabTarget> by emmylua here ^.
-
---- Mark a **tab** session as invalid (i.e. remembered as attached, but its tab is gone).
---- Removes associated resources, skips autosave.
----@param self ActiveSession<Session.TabTarget> #
---- Active **tab** session to forget about. Errors if attempted with global sessions.
----@return IdleSession<Session.TabTarget> idle_session #
-function ActiveSession.forget(self) end
 
 --- Restore a snapshot from disk or memory
 --- It seems emmylua does not pick up this override and infers IdleSession<T> instead.

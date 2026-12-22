@@ -248,6 +248,78 @@ T["detach"]["magic strings are plain session names"] = function()
   eq(get_sess("get_all"), { "global", "tab", "tab_other" })
 end
 
+T["detach is re-entrancy-safe on TabClosedPre"] = function()
+  if child.fn.has("nvim-0.12") ~= 1 then
+    MiniTest.skip("TabClosedPre requires nvim 0.12")
+  end
+  child.cmd("edit LICENSE | tabnew")
+  new_sess("tab", { autosave_enabled = true }, 2)
+  child.lua_func(function()
+    require("finni.core.session").get_named("tab"):add_hook("detach", function()
+      vim.g.detach_count = (vim.g.detach_count or 0) + 1
+    end)
+  end)
+  child.cmd("tabfirst")
+  -- Closing the session's tab fires TabClosedPre synchronously mid-detach;
+  -- its handler must not re-enter the detach (double hooks + double autosave)
+  child.lua_func(function()
+    require("finni.core.session").get_tabid(2):detach("request", { reset = true })
+  end)
+  eq(child.g.detach_count, 1)
+  eq(get_sess("get_all"), {})
+  none(child.filter_log({ level = "error" }))
+end
+
+T["detach with reset works on the last tabpage"] = function()
+  child.cmd("edit LICENSE")
+  local session_file = new_sess("solo", { autosave_enabled = true }, 1)
+  child.lua_func(function()
+    require("finni.core.session").get_named("solo"):add_hook("detach", function()
+      vim.g.detach_count = (vim.g.detach_count or 0) + 1
+    end)
+  end)
+  -- tabclose on the only tabpage raises E784; the detach must fall back to
+  -- resetting in place and complete cleanly
+  child.lua_func(function()
+    require("finni.core.session").get_tabid(1):detach("request", { reset = true })
+  end)
+  eq(child.g.detach_count, 1)
+  eq(get_sess("get_all"), {})
+  ok(util.path.exists(session_file)) -- the detach autosave ran before the reset
+  eq(#child.api.nvim_list_tabpages(), 1)
+  none(child.filter_log({ level = "error" }))
+end
+
+T["detach on an idle session is a no-op"] = function()
+  new_sess("idle_test")
+  local res = child.lua_func(function()
+    local core = require("finni.core.session")
+    local sess = assert(core.get_active())
+    sess:detach("request", {})
+    local again = sess:detach("request", {})
+    return { again == sess, again:is_attached() }
+  end)
+  eq(res, { true, false })
+end
+
+T["pruning stale tab sessions detaches without crashing"] = function()
+  child.cmd("edit LICENSE | tabnew")
+  local session_file = new_sess("stale", { autosave_enabled = true }, 2)
+  child.lua_func(function()
+    require("finni.core.session").get_named("stale"):add_hook("detach", function(_, reason)
+      vim.g.stale_reason = reason
+    end)
+    -- Simulate the tab closing without the eager TabClosedPre handling
+    vim.api.nvim_clear_autocmds({ group = "FinniAutosave" })
+  end)
+  child.cmd("tabfirst | tabclose 2")
+  eq(get_sess("get_tabs"), {}) -- getters prune stale tab sessions
+  -- Pruning runs a full (hook-visible) detach, but cannot save a gone tab
+  eq(child.g.stale_reason, "tab_closed")
+  no(util.path.exists(session_file))
+  none(child.filter_log({ level = "error" }))
+end
+
 T["attach displaces colliding sessions safely"] = MiniTest.new_set()
 
 T["attach displaces colliding sessions safely"]["same name"] = function()

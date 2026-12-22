@@ -16,7 +16,7 @@ local M = {}
 --- All currently attached sessions, in attach order.
 --- The single source of truth for session registration: every lookup derives
 --- from this list, so the bookkeeping cannot desync. Mutated only by
---- `IdleSession:attach` and `ActiveSession:detach`/`forget`.
+--- `IdleSession:attach` and `ActiveSession:detach`.
 ---@type (ActiveSession<Session.TabTarget>|ActiveSession<Session.GlobalTarget>)[]
 local registry = {}
 
@@ -340,7 +340,6 @@ function IdleSession:attach()
     end
   end
   self = setmetatable(self, { __index = ActiveSession })
-  self._aug = vim.api.nvim_create_augroup("finni__" .. self.name, { clear = true })
   ---@cast self ActiveSession<T>
   registry[#registry + 1] = self
   for _, hook in ipairs(self._on_attach) do
@@ -356,6 +355,7 @@ end
 function ActiveSession:_setup_autosave()
   if self._timer then
     self._timer:stop()
+    self._timer:close()
     self._timer = nil
   end
   if self.autosave_enabled then
@@ -424,12 +424,24 @@ function ActiveSession:autosave(opts, force)
 end
 
 function ActiveSession:detach(reason, opts)
+  if not self:is_attached() then
+    -- Idempotent: stale references and re-entrant calls are harmless no-ops
+    return self
+  end
+  reason = reason or "request"
   -- Operate on a copy: these opts are mutated below and callers share one table
   -- across whole detach loops - the first session's save decision would stick
   -- to all following ones (and leak into subsequent restore opts) otherwise.
-  opts = vim.tbl_extend("force", {}, opts or {})
+  opts = vim.tbl_extend("force", {}, opts --[[@as table]] or {})
+  assert(opts.reset ~= "auto", "reset='auto' must be resolved by the caller")
+
+  -- Deregister FIRST: everything after this point can re-enter (the tabclose
+  -- below fires TabClosedPre synchronously) or throw. Getters, autocmd handlers
+  -- and timer callbacks must not observe a half-detached session.
+  registry_remove(self)
   if self._timer then
     self._timer:stop()
+    self._timer:close()
     self._timer = nil
   end
   for _, hook in ipairs(self._on_detach) do
@@ -457,12 +469,21 @@ function ActiveSession:detach(reason, opts)
     end
     self:autosave(autosave_opts, true)
   end
-  pcall(vim.api.nvim_del_augroup_by_id, self._aug)
   if opts.reset then
     if self.tab_scoped then
       ---@cast self ActiveSession<Session.TabTarget>
-      if reason ~= "tab_closed" then
-        vim.cmd.tabclose({ vim.api.nvim_tabpage_get_number(self.tabid), bang = true })
+      if vim.api.nvim_tabpage_is_valid(self.tabid) then
+        if #vim.api.nvim_list_tabpages() == 1 then
+          -- tabclose cannot close the last tabpage (E784), resetting in place
+          -- is the equivalent intent
+          require("finni.core.layout").close_everything()
+        else
+          local ok, err =
+            pcall(vim.cmd.tabclose, { vim.api.nvim_tabpage_get_number(self.tabid), bang = true })
+          if not ok then
+            log.warn("Failed closing the session's tabpage: %s", err)
+          end
+        end
       end
       -- TODO: Consider unloading associated buffers? (cave: should happen even on tab_closed)
     else
@@ -471,7 +492,6 @@ function ActiveSession:detach(reason, opts)
       require("finni.core.layout").close_everything()
     end
   end
-  registry_remove(self)
   if self.tab_scoped then
     ---@cast self ActiveSession<Session.TabTarget>
     self.tabid = nil
@@ -479,20 +499,9 @@ function ActiveSession:detach(reason, opts)
   return setmetatable(self, { __index = IdleSession })
 end
 
-function ActiveSession:forget()
-  assert(self.tab_scoped, "Cannot forget global session")
-  ---@cast self ActiveSession<Session.TabTarget>
-  if self._aug then ---@diagnostic disable-line: unnecessary-if
-    vim.api.nvim_del_augroup_by_id(self._aug)
-    self._aug = nil
-  end
-  if self._timer then
-    self._timer:stop()
-    self._timer = nil
-  end
-  registry_remove(self)
-  self.tabid = nil
-  return setmetatable(self, { __index = IdleSession })
+--- Detaching a session that is not attached is a no-op.
+function IdleSession:detach()
+  return self
 end
 
 PendingSession = vim.tbl_extend("keep", PendingSession, Session) ---@diagnostic disable-line: assign-type-mismatch
@@ -504,10 +513,11 @@ ActiveSession = vim.tbl_extend("keep", ActiveSession, IdleSession) ---@diagnosti
 ---   - on nvim <0.12, we're pruning on TabClosed
 ---   - on nvim >=0.12, we're autodetaching on TabClosedPre
 local function prune_tabpage_sessions()
-  -- Iterate a snapshot, forget mutates the registry
+  -- Iterate a snapshot, detach mutates the registry
   for _, session in ipairs(vim.list_slice(registry)) do
     if session.tab_scoped and not vim.api.nvim_tabpage_is_valid(session.tabid) then
-      session:forget()
+      -- The tabpage is gone, so its state cannot be snapshotted anymore
+      session:detach("tab_closed", { save = false })
     end
   end
 end

@@ -20,7 +20,7 @@ local function session_paths(name)
   local paths = child.lua_func(function(n)
     return { require("finni.util").path.get_session_paths(n, "session") }
   end, name)
-  return unpack(paths)
+  return paths[1], paths[2], paths[3]
 end
 
 ---@param path string
