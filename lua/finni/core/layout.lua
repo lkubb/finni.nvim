@@ -427,10 +427,16 @@ local function set_winlayout_data(layout, scale_factor, buflist)
     util.opts.restore_win(win.winid, win.options)
     local width_scale = vim.wo[win.winid].winfixwidth and 1 or scale_factor[1]
     ---@cast width_scale number
-    vim.api.nvim_win_set_width(win.winid --[[@as integer]], scale(win.width, width_scale))
+    local width = scale(win.width, width_scale)
     local height_scale = vim.wo[win.winid].winfixheight and 1 or scale_factor[2]
     ---@cast height_scale number
-    vim.api.nvim_win_set_height(win.winid --[[@as integer]], scale(win.height, height_scale))
+    local height = scale(win.height, height_scale)
+    if vim.fn.has("nvim-0.13") == 1 then
+      vim.api.nvim_win_resize(win.winid, width, height, {})
+    else
+      vim.api.nvim_win_set_width(win.winid --[[@as integer]], width)
+      vim.api.nvim_win_set_height(win.winid --[[@as integer]], height)
+    end
     util.try_log(function()
       ---@diagnostic disable-next-line: need-check-nil
       --- conditional for migration/backwards-compat with resession
