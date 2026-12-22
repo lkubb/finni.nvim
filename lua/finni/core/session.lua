@@ -361,6 +361,10 @@ function ActiveSession:autosave(opts, force)
 end
 
 function ActiveSession:detach(reason, opts)
+  -- Operate on a copy: these opts are mutated below and callers share one table
+  -- across whole detach loops - the first session's save decision would stick
+  -- to all following ones (and leak into subsequent restore opts) otherwise.
+  opts = vim.tbl_extend("force", {}, opts or {})
   if self._timer then
     self._timer:stop()
     self._timer = nil

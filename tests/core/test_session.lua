@@ -139,6 +139,20 @@ T["detach"]["defaults to all"] = function()
   eq(get_sess("get_all"), {})
 end
 
+T["detach"]["autosaves each session per its own autosave_enabled"] = function()
+  -- Fresh sessions with differing autosave settings; the global one (detached
+  -- first) must not decide the saving behavior of the others
+  session.detach()
+  child.cmd("edit LICENSE")
+  local global_file = new_sess("global_nosave", { autosave_enabled = false })
+  local tab_file = new_sess("tab_save", { autosave_enabled = true }, 2)
+  local tab_other_file = new_sess("tab_nosave", { autosave_enabled = false }, 3)
+  session.detach()
+  ok(util.path.exists(tab_file))
+  no(util.path.exists(global_file))
+  no(util.path.exists(tab_other_file))
+end
+
 T["detach"]["__global"] = function()
   session.detach("__global")
   eq(get_sess("get_global"), nil)
