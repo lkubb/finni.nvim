@@ -382,6 +382,26 @@ T["Session:add_hook"] = function()
   eq(child.g.detach_called, 1)
 end
 
+T["Session:detach tolerates hooks returning non-table values"] = function()
+  child.cmd("edit LICENSE")
+  local session_file = new_sess("testsession", { autosave_enabled = true })
+  local detached = child.lua_func(function()
+    local core = require("finni.core.session")
+    local sess = assert(core.get_active())
+    sess:add_hook("detach", function()
+      -- Violating the hook contract (return new opts or nil) must not
+      -- break the detach (autosave + deregistration)
+      return true ---@diagnostic disable-line: return-type-mismatch
+    end)
+    sess:detach("request", {})
+    return core.get_active() == nil
+  end)
+  ok(detached)
+  -- The detach autosave ran regardless
+  ok(util.path.exists(session_file))
+  some(child.filter_log({ level = "warn", pattern = "detach hook" }))
+end
+
 T["Session:is_attached"] = function()
   new_sess()
   local res = child.lua_func(function()

@@ -367,10 +367,14 @@ function ActiveSession:detach(reason, opts)
   end
   for _, hook in ipairs(self._on_detach) do
     local res, opts_or_msg = pcall(hook, self, reason, opts)
-    if res then
-      opts = opts_or_msg or opts
-    else
+    if not res then
       log.error("Failed running detach hook: %s", opts_or_msg)
+    elseif type(opts_or_msg) == "table" then
+      opts = opts_or_msg
+    elseif opts_or_msg ~= nil then
+      -- The contract allows hooks to return new opts or nil. Anything else must
+      -- not break the detach (autosave + deregistration would never happen).
+      log.warn("Ignoring invalid detach hook return value (expected table or nil): %s", opts_or_msg)
     end
   end
   -- TODO: Rework save + detach workflow for attached sessions
