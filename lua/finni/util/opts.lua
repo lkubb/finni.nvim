@@ -3,18 +3,28 @@ local M = {}
 
 ---@using finni.core
 
+-- Option scopes are static, so cache them (this is called per option per buffer/window
+-- on every save and restore).
+local scope_cache = {} ---@type table<string, ("buf"|"win"|"global")?>
+
 --- Get the scope of an option. Note: Does not work for the only tabpage-scoped one (cmdheight).
 ---@param opt string Name of the option
 ---@return "buf"|"win"|"global" option_scope #
 local function get_option_scope(opt)
+  local scope = scope_cache[opt]
+  if scope then
+    return scope
+  end
   ---@diagnostic disable-next-line: unnecessary-if
   -- This only exists in nvim-0.9
   if vim.api.nvim_get_option_info2 then
-    return vim.api.nvim_get_option_info2(opt, {}).scope
+    scope = vim.api.nvim_get_option_info2(opt, {}).scope
   else
     ---@diagnostic disable-next-line: redundant-parameter, deprecated
-    return vim.api.nvim_get_option_info(opt).scope
+    scope = vim.api.nvim_get_option_info(opt).scope
   end
+  scope_cache[opt] = scope
+  return scope
 end
 
 --- Return all global-scoped options in a list of any options.
