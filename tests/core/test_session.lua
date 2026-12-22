@@ -248,6 +248,35 @@ T["detach"]["magic strings are plain session names"] = function()
   eq(get_sess("get_all"), { "global", "tab", "tab_other" })
 end
 
+T["attach displaces colliding sessions safely"] = MiniTest.new_set()
+
+T["attach displaces colliding sessions safely"]["same name"] = function()
+  child.cmd("edit LICENSE")
+  local first_file = new_sess("clash", { autosave_enabled = true })
+  child.lua_func(function()
+    require("finni.core.session").get_named("clash"):add_hook("detach", function(_, reason)
+      vim.g.displaced_reason = reason
+    end)
+  end)
+  new_sess("clash", { autosave_enabled = true })
+  some(child.filter_log({ level = "warn", pattern = "displaces" }))
+  eq(child.g.displaced_reason, "displaced")
+  -- The displaced session must not have been autosaved: the new session's state
+  -- would have overwritten its file
+  no(util.path.exists(first_file))
+  eq(get_sess("get_all"), { "clash" })
+end
+
+T["attach displaces colliding sessions safely"]["same tab"] = function()
+  child.cmd("edit LICENSE | tabnew")
+  local first_file = new_sess("tab_a", { autosave_enabled = true }, 2)
+  new_sess("tab_b", {}, 2)
+  some(child.filter_log({ level = "warn", pattern = "displaces" }))
+  no(util.path.exists(first_file))
+  eq(get_sess("get_tabid", 2), "tab_b")
+  eq(get_sess("get_all"), { "tab_b" })
+end
+
 T["save_all"] = function()
   local global_sess = new_sess("global", { autosave_enabled = false })
   child.cmd("tabnew")

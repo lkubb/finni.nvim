@@ -1679,7 +1679,7 @@ but _not_ when loading a tab-scoped session.
 Detach from the sessions matching the target (or all active sessions if unspecified).
 
 **Parameters:**
-  * **target**? [`finni.core.Session.TargetSpec`](<#finni.core.Session.TargetSpec>)\
+  * **target**? `(`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string|`[`finni.core.TabID`](<#finni.core.TabID>)`|`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string...)`\
     The scope (see `M.target`)/session name/tabid to detach from, or a list of these.
        If unspecified, detaches all sessions.
 
@@ -3469,6 +3469,10 @@ Delete a saved session
 Attach this session. If it was loaded from a snapshot file, you must ensure you restore
 the snapshot (`:restore()`) before calling this method.
 It's fine to attach an already attached session.
+Note: If another session with the same name, the same tabpage or (for global
+sessions) any other global session is attached, it is detached first with
+reason `displaced` and without saving. Ensure colliding sessions are
+detached properly before attaching to avoid losing their state.
 
 **Returns:** [`finni.core.ActiveSession`](<#finni.core.ActiveSession>)
 
@@ -4147,6 +4151,10 @@ Delete a saved session
 Attach this session. If it was loaded from a snapshot file, you must ensure you restore
 the snapshot (`:restore()`) before calling this method.
 It's fine to attach an already attached session.
+Note: If another session with the same name, the same tabpage or (for global
+sessions) any other global session is attached, it is detached first with
+reason `displaced` and without saving. Ensure colliding sessions are
+detached properly before attaching to avoid losing their state.
 
 **Returns:** [`finni.core.ActiveSession`](<#finni.core.ActiveSession>)
 
@@ -4950,16 +4958,6 @@ or equivalent literal tables - sentinels are compared by their `scope` tag.
   `active` - the current tabpage's session, falling back to the global one.
   `active_tab` - the current tabpage's session only.
   `all_tabs` - all attached tab-scoped sessions.
-
-<a id="finni.core.Session.TargetSpec"></a>
-### `finni.core.Session.TargetSpec` (Alias)
-
-**Type:** `(`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string|`[`finni.core.TabID`](<#finni.core.TabID>)`|`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string...)`
-
-Addresses attached sessions in session operations like detaching.
-Strings always refer to session names, numbers to tabpage IDs.
-Lists can mix all forms and resolve to the deduplicated union.
-
 
 <a id="finni.core.Snapshot"></a>
 ### `finni.core.Snapshot` (Class)

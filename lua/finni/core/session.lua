@@ -13,9 +13,62 @@ local M = {}
 
 ---@namespace finni.core
 
-local current_session ---@type string?
-local tab_sessions = {} ---@type table<TabID, string?>
-local sessions = {} ---@type table<string, ActiveSession<Session.TabTarget>|ActiveSession<Session.GlobalTarget>?>
+--- All currently attached sessions, in attach order.
+--- The single source of truth for session registration: every lookup derives
+--- from this list, so the bookkeeping cannot desync. Mutated only by
+--- `IdleSession:attach` and `ActiveSession:detach`/`forget`.
+---@type (ActiveSession<Session.TabTarget>|ActiveSession<Session.GlobalTarget>)[]
+local registry = {}
+
+---@param session Session<Session.Target>|IdleSession<Session.Target>|ActiveSession<Session.Target>
+---@return boolean registered
+local function registry_contains(session)
+  for _, registered in ipairs(registry) do
+    if registered == session then
+      return true
+    end
+  end
+  return false
+end
+
+---@param session Session<Session.Target>|ActiveSession<Session.Target>
+local function registry_remove(session)
+  for i, registered in ipairs(registry) do
+    if registered == session then
+      table.remove(registry, i)
+      return
+    end
+  end
+end
+
+---@return ActiveSession<Session.GlobalTarget>? global_session
+local function registry_global()
+  for _, session in ipairs(registry) do
+    if not session.tab_scoped then
+      return session --[[@as ActiveSession<Session.GlobalTarget>]]
+    end
+  end
+end
+
+---@param name string
+---@return (ActiveSession<Session.TabTarget>|ActiveSession<Session.GlobalTarget>)? named_session
+local function registry_by_name(name)
+  for _, session in ipairs(registry) do
+    if session.name == name then
+      return session
+    end
+  end
+end
+
+---@param tabid TabID
+---@return ActiveSession<Session.TabTarget>? tab_session
+local function registry_by_tab(tabid)
+  for _, session in ipairs(registry) do
+    if session.tab_scoped and session.tabid == tabid then
+      return session --[[@as ActiveSession<Session.TabTarget>]]
+    end
+  end
+end
 
 ---@param session_file string
 ---@param silence_errors? boolean
@@ -224,15 +277,8 @@ function PendingSession:restore(opts, snapshot)
 end
 
 function Session:is_attached()
-  if not self.tab_scoped then
-    return self.name == current_session and sessions[self.name] == self
-  end
-  ---@cast self Session<Session.TabTarget>
-  if self.tabid == true then
-    -- Unrestored, cannot be attached
-    return false
-  end
-  return tab_sessions[self.tabid] == self.name and sessions[self.name] == self
+  -- Identity-based: only the exact registered instance counts as attached
+  return registry_contains(self)
 end
 
 function Session:opts()
@@ -270,16 +316,33 @@ end
 
 ---@generic T: Session.Target
 function IdleSession:attach()
+  -- Enforce the registration invariants (unique name, one global session, one
+  -- session per tab) explicitly. Callers detach beforehand, so a displacement
+  -- means a caller bug - warn and displace safely instead of leaking the old
+  -- session. The displaced session must not autosave: the new session's
+  -- snapshot has usually been restored already, saving the displaced one now
+  -- would overwrite its file with the new session's state.
+  for _, registered in ipairs(M.get_all()) do
+    if
+      registered ~= self
+      and (
+        registered.name == self.name
+        or (not registered.tab_scoped and not self.tab_scoped)
+        or (registered.tab_scoped and self.tab_scoped and registered.tabid == self.tabid)
+      )
+    then
+      log.warn(
+        "Attaching session `%s` displaces already attached session `%s`. This is likely a bug.",
+        self.name,
+        registered.name
+      )
+      registered:detach("displaced", { save = false, reset = false })
+    end
+  end
   self = setmetatable(self, { __index = ActiveSession })
   self._aug = vim.api.nvim_create_augroup("finni__" .. self.name, { clear = true })
-  if self.tab_scoped then
-    ---@cast self ActiveSession<Session.TabTarget>
-    tab_sessions[self.tabid] = self.name
-  else
-    current_session = self.name
-  end
   ---@cast self ActiveSession<T>
-  sessions[self.name] = self
+  registry[#registry + 1] = self
   for _, hook in ipairs(self._on_attach) do
     local res, msg = pcall(hook, self)
     if not res then
@@ -408,15 +471,11 @@ function ActiveSession:detach(reason, opts)
       require("finni.core.layout").close_everything()
     end
   end
+  registry_remove(self)
   if self.tab_scoped then
     ---@cast self ActiveSession<Session.TabTarget>
-    tab_sessions[self.tabid] = nil
     self.tabid = nil
-  else
-    ---@cast self ActiveSession<Session.GlobalTarget>
-    current_session = nil
   end
-  sessions[self.name] = nil
   return setmetatable(self, { __index = IdleSession })
 end
 
@@ -431,8 +490,7 @@ function ActiveSession:forget()
     self._timer:stop()
     self._timer = nil
   end
-  sessions[self.name] = nil
-  tab_sessions[self.tabid] = nil
+  registry_remove(self)
   self.tabid = nil
   return setmetatable(self, { __index = IdleSession })
 end
@@ -441,92 +499,17 @@ PendingSession = vim.tbl_extend("keep", PendingSession, Session) ---@diagnostic 
 IdleSession = vim.tbl_extend("keep", IdleSession, Session) ---@diagnostic disable-line: assign-type-mismatch
 ActiveSession = vim.tbl_extend("keep", ActiveSession, IdleSession) ---@diagnostic disable-line: assign-type-mismatch
 
----@param name string
----@return TabID?
-local function find_tabpage_for_session(name)
-  for k, v in pairs(tab_sessions) do
-    if v == name then
-      return k
+--- Prune tabpage sessions with invalid tab IDs.
+--- Note: Shouldn't usually be necessary because
+---   - on nvim <0.12, we're pruning on TabClosed
+---   - on nvim >=0.12, we're autodetaching on TabClosedPre
+local function prune_tabpage_sessions()
+  -- Iterate a snapshot, forget mutates the registry
+  for _, session in ipairs(vim.list_slice(registry)) do
+    if session.tab_scoped and not vim.api.nvim_tabpage_is_valid(session.tabid) then
+      session:forget()
     end
   end
-end
-
---- Prune tabpage sessions with invalid tab IDs.
-local function prune_tabpage_sessions()
-  local invalid_tabpages = vim.tbl_filter(function(tabpage)
-    return not vim.api.nvim_tabpage_is_valid(tabpage)
-  end, vim.tbl_keys(tab_sessions))
-  for _, tabpage in ipairs(invalid_tabpages) do
-    sessions[tab_sessions[tabpage]]:forget()
-  end
-end
-
----@overload fun(by_name: true): table<string,TabID?>
----@overload fun(by_name: false?): table<TabID,string?>
----@param by_name? boolean Index returned mapping by session name instead of tab number
----@return table<string,TabID?>|table<TabID,string?> active_tab_sessions #
-local function list_active_tabpage_sessions(by_name)
-  -- First prune tab-scoped sessions for closed tabs
-  -- Note: Shouldn't usually be necessary because
-  --   - on nvim <0.12, we're pruning on TabClosed
-  --   - on nvim >=0.12, we're autodetaching on TabClosedPre
-  prune_tabpage_sessions()
-  if not by_name then
-    return tab_sessions
-  end
-  return vim
-    .iter(tab_sessions) ---@diagnostic disable-line: redundant-parameter
-    :fold({}, function(acc, k, v)
-      acc[v] = k
-      return acc
-    end)
-end
-
----@param reason Session.DetachReasonBuiltin|string Reason to pass to detach handlers.
----@param opts Session.DetachOpts & PassthroughOpts
----@return boolean detached Whether we detached from any session
-local function detach_global(reason, opts)
-  if not current_session then
-    return false
-  end
-  assert(sessions[current_session], "Current global session unknown, this is likely a bug"):detach(
-    reason,
-    opts
-  )
-  return true
-end
-
---- Detach a tabpage-scoped session, either by its name or tabid
----@param target? (string|TabID|(string|TabID)[]) #
----   Target a tabpage session by name or associated tabpage.
----   Defaults to current tabpage. Also takes a list.
----@param reason Session.DetachReasonBuiltin|string Reason to pass to detach handlers.
----@param opts Session.DetachOpts & PassthroughOpts
----@return boolean detached Whether we detached from any session
-local function detach_tabpage(target, reason, opts)
-  if type(target) == "table" then
-    local had_effect = false
-    vim.iter(target):each(function(v) ---@diagnostic disable-line: redundant-parameter
-      if detach_tabpage(v, reason, opts) then
-        had_effect = true
-      end
-    end)
-    return had_effect
-  end
-  target = target or vim.api.nvim_get_current_tabpage()
-  local name, tabid
-  if type(target) == "string" then
-    name, tabid = target, find_tabpage_for_session(target)
-  else
-    name, tabid = tab_sessions[target], target ---@diagnostic disable-line: undefined-field
-  end
-  -- not (tabid and name) didn't work for emmylua to assert tabid
-  if not tabid or not name then
-    return false
-  end
-  local s = assert(sessions[name], "Tabpage session not known, this is likely a bug")
-  s:detach(reason, opts)
-  return true
 end
 
 --- Detach all sessions (global + tab-scoped).
@@ -534,25 +517,12 @@ end
 ---@param opts Session.DetachOpts & PassthroughOpts
 ---@return boolean detached Whether we detached from any session
 function M.detach_all(reason, opts)
-  local detached_global = detach_global(reason, opts)
-  local detached_tabpage =
-    detach_tabpage(vim.tbl_keys(list_active_tabpage_sessions()), reason, opts)
-  -- Just to make sure everything is reset, this should have been handled by the above logic
-  tab_sessions = {}
-  local orphaned = {}
-  for name, session in pairs(sessions) do
-    orphaned[#orphaned + 1] = name
+  local detached = false
+  for _, session in ipairs(M.get_all()) do
     session:detach(reason, opts)
+    detached = true
   end
-  sessions = {}
-  if not vim.tbl_isempty(orphaned) then
-    vim.notify(
-      "Found orphaned sessions, this is likely a bug: " .. table.concat(orphaned, ", "),
-      vim.log.levels.WARN
-    )
-    return true
-  end
-  return detached_global or detached_tabpage
+  return detached
 end
 
 ---@generic T: Session.Target
@@ -590,65 +560,56 @@ end
 ---@generic T: Session.Target
 ---@return ActiveSession<T>[]
 function M.get_all()
-  local global = M.get_global()
+  prune_tabpage_sessions()
+  local global = registry_global()
   ---@type ActiveSession<T>[]
   local res = global and { global } or {}
-  return vim.list_extend(res, vim.tbl_values(M.get_tabs()))
+  for _, session in ipairs(registry) do
+    if session.tab_scoped then
+      res[#res + 1] = session
+    end
+  end
+  return res
 end
 
 ---@return table<TabID, ActiveSession<Session.TabTarget>>
 function M.get_tabs()
-  return vim
-    .iter(pairs(list_active_tabpage_sessions())) ---@diagnostic disable-line: redundant-parameter
-    :fold({}, function(res, tabid, name)
-      res[tabid] = assert(
-        sessions[name] and sessions[name].tabid == tabid and sessions[name],
-        "Tabpage session not known or points to wrong tab, this is likely a bug"
-      )
-      return res
-    end)
+  prune_tabpage_sessions()
+  local res = {} ---@type table<TabID, ActiveSession<Session.TabTarget>>
+  for _, session in ipairs(registry) do
+    if session.tab_scoped then
+      res[session.tabid] = session --[[@as ActiveSession<Session.TabTarget>]]
+    end
+  end
+  return res
 end
 
 ---@generic T: Session.Target
 ---@param name string The session name to get
 ---@return ActiveSession<T>?
 function M.get_named(name)
-  return sessions[name]
+  ---@diagnostic disable-next-line: return-type-mismatch
+  return registry_by_name(name)
 end
 
 ---@param tabid? TabID #
 ---    Tab number the session is associated with. Empty for current tab.
 ---@return ActiveSession<Session.TabTarget>?
 function M.get_tabid(tabid)
-  tabid = tabid or vim.api.nvim_get_current_tabpage()
-  ---@type string?
-  local name = list_active_tabpage_sessions()[tabid]
-  ---@diagnostic disable-next-line: return-type-mismatch
-  return name
-      and assert(
-        sessions[name] and sessions[name].tabid == tabid,
-        "Tabpage session not known or points to wrong tab, this is likely a bug"
-      )
-      and sessions[name]
-    or nil
+  prune_tabpage_sessions()
+  return registry_by_tab(tabid or vim.api.nvim_get_current_tabpage())
 end
 
 ---@return ActiveSession<Session.GlobalTarget>? global_session #
 function M.get_global()
-  return current_session
-      and assert(
-        sessions[current_session] and sessions[current_session].tabid == nil,
-        "Current global session unknown or points to tab, this is likely a bug"
-      )
-      and sessions[current_session] --[[@as ActiveSession<Session.GlobalTarget>]]
-    or nil
+  return registry_global()
 end
 
 ---@generic T: Session.Target
 ---@return ActiveSession<T>? active_session #
 function M.get_active()
-  local name = M.get_current()
-  return name and assert(sessions[name], "Current session not known, this is likely a bug") or nil
+  ---@diagnostic disable-next-line: return-type-mismatch
+  return M.get_tabid() or registry_global()
 end
 
 ---@param opts? finni.SideEffects.Notify & PassthroughOpts
@@ -683,19 +644,15 @@ end
 --- Get the name of the current session
 ---@return string? current_name #
 function M.get_current()
-  local tabpage = vim.api.nvim_get_current_tabpage()
-  return tab_sessions[tabpage] or current_session
+  local session = M.get_active()
+  return session and session.name
 end
 
 --- Get data/config remembered from attaching the currently active session
 ---@return ActiveSessionInfo? info #
 function M.get_current_data()
-  local current = M.get_current()
-  if not current then
-    return
-  end
-  local session = assert(sessions[current], "Current session not known, this is likely a bug")
-  return session:info()
+  local session = M.get_active()
+  return session and session:info()
 end
 
 --- Addressing scopes for session operations. Distinct from session names by type,
@@ -814,9 +771,9 @@ function M.setup()
       group = autosave_group,
       callback = function()
         -- current tabpage is set to closed one, even if it was not active
-        local sess = tab_sessions[vim.api.nvim_get_current_tabpage()]
+        local sess = registry_by_tab(vim.api.nvim_get_current_tabpage())
         if sess then
-          assert(sessions[sess]):detach("tab_closed", {})
+          sess:detach("tab_closed", {})
         end
       end,
     })

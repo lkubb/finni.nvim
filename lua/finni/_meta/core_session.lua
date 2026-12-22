@@ -247,6 +247,10 @@ local IdleSession = {}
 --- Attach this session. If it was loaded from a snapshot file, you must ensure you restore
 --- the snapshot (`:restore()`) before calling this method.
 --- It's fine to attach an already attached session.
+--- Note: If another session with the same name, the same tabpage or (for global
+--- sessions) any other global session is attached, it is detached first with
+--- reason `displaced` and without saving. Ensure colliding sessions are
+--- detached properly before attaching to avoid losing their state.
 ---@return ActiveSession<T>
 function IdleSession:attach() end
 

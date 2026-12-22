@@ -1460,7 +1460,7 @@ detach({target}, {reason}, {opts})                      *finni.session.detach()*
     if unspecified).
 
     Parameters: ~
-      • {target}? `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
+      • {target}? |finni.core.Session.TargetSpec|
           The scope (see `M.target`)/session name/tabid to detach from, or a
           list of these. If unspecified, detaches all sessions.
       • {reason}? `(`|finni.core.Session.DetachReasonBuiltin|`|string)`
@@ -3094,7 +3094,11 @@ ActiveSession:delete({opts})                 *finni.core.ActiveSession:delete()*
 ActiveSession:attach()                       *finni.core.ActiveSession:attach()*
     Attach this session. If it was loaded from a snapshot file, you must
     ensure you restore the snapshot (`:restore()`) before calling this method.
-    It’s fine to attach an already attached session.
+    It’s fine to attach an already attached session. Note: If another
+    session with the same name, the same tabpage or (for global sessions)
+    any other global session is attached, it is detached first with reason
+    `displaced` and without saving. Ensure colliding sessions are detached
+    properly before attaching to avoid losing their state.
 
     Returns: ~
         |finni.core.ActiveSession|
@@ -3697,7 +3701,11 @@ IdleSession:delete({opts})                     *finni.core.IdleSession:delete()*
 IdleSession:attach()                           *finni.core.IdleSession:attach()*
     Attach this session. If it was loaded from a snapshot file, you must
     ensure you restore the snapshot (`:restore()`) before calling this method.
-    It’s fine to attach an already attached session.
+    It’s fine to attach an already attached session. Note: If another
+    session with the same name, the same tabpage or (for global sessions)
+    any other global session is attached, it is detached first with reason
+    `displaced` and without saving. Ensure colliding sessions are detached
+    properly before attaching to avoid losing their state.
 
     Returns: ~
         |finni.core.ActiveSession|
@@ -4448,6 +4456,15 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           `active` - the current tabpage’s session, falling back to the
           global one. `active_tab` - the current tabpage’s session only.
           `all_tabs` - all attached tab-scoped sessions.
+
+                                                 *finni.core.Session.TargetSpec*
+`finni.core.Session.TargetSpec` (ALIAS) ~
+    Type: ~
+      `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
+
+    Addresses attached sessions in session operations like detaching. Strings
+    always refer to session names, numbers to tabpage IDs. Lists can mix all
+    forms and resolve to the deduplicated union.
 
                                                            *finni.core.Snapshot*
 `finni.core.Snapshot` (CLASS) ~
