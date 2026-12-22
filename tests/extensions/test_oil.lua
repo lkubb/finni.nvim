@@ -21,8 +21,6 @@ local T, child = helpers.new_test(
 sess = child.mod("session")
 
 T["oil window"] = function()
-  reset()
-  MiniTest.finally(reset) -- post_case is not run on error ?!
   child.cmd("Oil")
   child.screen_contains("LICENSE")
   eq(child.api.nvim_win_get_cursor(0), { 1, 5 })

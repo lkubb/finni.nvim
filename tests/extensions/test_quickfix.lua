@@ -55,8 +55,6 @@ local qfl = {
 }
 
 T["quickfix lists are restored"] = function()
-  reset()
-  MiniTest.finally(reset) -- post_case is not run on error ?!
   vim.iter(qfl):each(function(qflist) ---@diagnostic disable-line: redundant-parameter
     child.fn.setqflist({}, " ", qflist)
   end)
@@ -92,8 +90,6 @@ T["quickfix lists are restored"] = function()
 end
 
 T["file-less quickfix items don't get a filename"] = function()
-  reset()
-  MiniTest.finally(reset)
   child.cmd("edit LICENSE")
   child.fn.setqflist({}, " ", {
     title = "mixed",
@@ -112,8 +108,6 @@ T["file-less quickfix items don't get a filename"] = function()
 end
 
 T["file-less loclist items don't get a filename"] = function()
-  reset()
-  MiniTest.finally(reset)
   child.cmd("edit LICENSE")
   child.fn.setloclist(0, {}, " ", {
     title = "mixed",
@@ -132,8 +126,6 @@ T["file-less loclist items don't get a filename"] = function()
 end
 
 T["quickfix window is restored in current tab"] = function()
-  reset()
-  MiniTest.finally(reset)
   vim.iter(qfl):each(function(qflist) ---@diagnostic disable-line: redundant-parameter
     child.fn.setqflist({}, " ", qflist)
   end)
@@ -150,8 +142,6 @@ T["quickfix window is restored in current tab"] = function()
 end
 
 T["quickfix window is restored in other tab"] = function()
-  reset()
-  MiniTest.finally(reset)
   vim.iter(qfl):each(function(qflist) ---@diagnostic disable-line: redundant-parameter
     child.fn.setqflist({}, " ", qflist)
   end)

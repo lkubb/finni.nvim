@@ -21,8 +21,6 @@ local T, child = helpers.new_test(
 sess = child.mod("session")
 
 T["status view"] = function()
-  reset()
-  MiniTest.finally(reset) -- post_case is not run on error ?!
   -- Setup Neogit window, ensure we're in a constant position and save session
   child.cmd("Neogit")
   child.screen_contains({ "Recent Commits", "Unstaged changes", "Staged changes", "Unmerged into" })
@@ -64,9 +62,6 @@ T["status view"] = function()
 end
 
 T["commit view"] = function()
-  reset()
-  MiniTest.finally(reset)
-
   -- Setup Neogit window, ensure we're in a constant position and save session
   -- Note: This test requires a fully cloned `finni.nvim` repo, not a shallow one.
   child.lua_func(function()
