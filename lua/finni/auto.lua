@@ -796,7 +796,8 @@ function M.migrate_projects(opts)
     else
       local ok, msg
       if not opts.dry_run then
-        ok, msg = pcall(os.rename, old, new)
+        -- os.rename signals failure via `nil, errmsg` returns instead of raising
+        ok, msg = os.rename(old, new)
       end
       if opts.dry_run or ok then
         res = true
@@ -834,7 +835,8 @@ function M.migrate_projects(opts)
     end
     local ok, msg
     if not opts.dry_run then
-      ok, msg = pcall(os.rename, src, tgt)
+      -- os.rename signals failure via `nil, errmsg` returns instead of raising
+      ok, msg = os.rename(src, tgt)
     end
     if opts.dry_run or ok then
       ret.migrated[#ret.migrated].sessions = ret.migrated[#ret.migrated].sessions or {}

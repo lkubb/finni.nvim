@@ -7,7 +7,8 @@ local helpers = dofile("tests/helpers.lua")
 ---@type finni.tests.fixtures
 local fixtures = dofile("tests/fixtures.lua")
 local ex = helpers.ex
-local eq, ok, no, none, some = ex.eq, ex.ok, ex.no, ex.none, ex.some
+---@diagnostic disable-next-line: unused
+local eq, ok, no, none, some, match = ex.eq, ex.ok, ex.no, ex.none, ex.some, ex.match
 
 local session_data, project_dir, project_name = fixtures.autosession("basic")
 local T ---@type table
@@ -98,6 +99,24 @@ T["start()"] = function()
   local info = auto.info().autosession_config
   eq(info.project.name, project_name)
   eq(info.name, "default")
+end
+
+T["migrate_projects reports failed renames as errors"] = function()
+  -- Old-layout project dir whose session points at the real (existing) project
+  local old_root = vim.fn.tempname()
+  util.path.mkdir(util.path.join(old_root, "oldproj"))
+  util.path.write_json_file(
+    util.path.join(old_root, "oldproj", "default.json"),
+    { global = { cwd = project_dir } }
+  )
+  -- Ensure the rename target's parent dir is missing so os.rename fails
+  util.path.rmdir(vim.fn.fnamemodify(".test/env/data/nvim/finni", ":p"), { recursive = true })
+  local ret = child.lua_func(function(root)
+    return require("finni.auto").migrate_projects({ dry_run = false, old_root = root })
+  end, old_root)
+  eq(#ret.migrated, 0)
+  eq(#ret.errors, 1)
+  match(ret.errors[1].msg or "", "o such file")
 end
 
 T["reset()"] = function()
