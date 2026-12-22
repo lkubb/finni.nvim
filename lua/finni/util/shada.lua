@@ -335,7 +335,7 @@ function Shada:header()
   ---@type Entry.Header
   local header = self:filter(ENTRY_TYPE.header):next()
   ---@diagnostic disable-next-line: return-type-mismatch
-  return header and vim.tbl_extend("error", { time = header[1] }, header[4]) or nil
+  return header and vim.tbl_extend("error", { time = header[2] }, header[4]) or nil
 end
 
 --- Get a representative mapping of all contained marks
@@ -458,11 +458,12 @@ function M.from_file(path)
       or pathutil.get_stdpath_filename("state", "shada", "main.shada"),
     ":p"
   )
-  local contents = require("finni.util.path").read_file(path)
-  if not contents then
+  if not pathutil.exists(path) then
     error(("Path '%s' does not exist"):format(path))
   end
-  return Shada.new(vim.fn.msgpackparse(contents))
+  -- Read as a Blob: msgpackparse does not accept plain strings (it only worked
+  -- by accident via undocumented coercion of NUL-containing strings)
+  return Shada.new(vim.fn.msgpackparse(vim.fn.readfile(path, "B") --[[@as table]]))
 end
 
 return M
