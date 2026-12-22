@@ -228,12 +228,11 @@ function M.run(params)
   end
   local ret
   if func.args then
-    ---@type table<integer, boolean|string|number>
-    local posargs = parsed.args
-    for _ = 1, #func.args - #posargs do
-      table.insert(posargs, nil)
-    end
-    ret = func.func(unpack(parsed.args), func.kwargs and parsed.kwargs)
+    -- Put kwargs behind the declared positionals and unpack with explicit
+    -- bounds: missing positionals are padded with nil, extra ones dropped.
+    local callargs = parsed.args
+    callargs[#func.args + 1] = func.kwargs and parsed.kwargs
+    ret = func.func(unpack(callargs, 1, #func.args + 1))
   else
     ret = func.func(func.kwargs and parsed.kwargs)
   end
