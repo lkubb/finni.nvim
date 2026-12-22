@@ -555,18 +555,6 @@ function M.detach_all(reason, opts)
   return detached_global or detached_tabpage
 end
 
---- Detach a session by name.
----@param name string Name of the session to detach
----@param reason Session.DetachReasonBuiltin|string Reason to pass to detach handlers.
----@param opts Session.DetachOpts & PassthroughOpts
----@return boolean detached Whether we detached from any session
-local function detach_named(name, reason, opts)
-  if current_session and current_session == name then
-    return detach_global(reason, opts)
-  end
-  return detach_tabpage(name, reason, opts)
-end
-
 ---@generic T: Session.Target
 ---@overload fun(name: string, session_file: string, state_dir: string, context_dir: string, opts: Session.InitOptsWithMeta): IdleSession<Session.GlobalTarget>
 ---@overload fun(name: string, session_file: string, state_dir: string, context_dir: string, opts: Session.InitOptsWithMeta, tabid: nil): IdleSession<Session.GlobalTarget>
@@ -710,9 +698,78 @@ function M.get_current_data()
   return session:info()
 end
 
---- Detach from the session that contains the target (or all active sessions if unspecified).
----@param target? ("__global"|"__active"|"__active_tab"|"__all_tabs"|string|integer|(string|integer)[]) #
----   The scope/session name/tabid to detach from. If unspecified, detaches all sessions.
+--- Addressing scopes for session operations. Distinct from session names by type,
+--- so they can never collide with them (strings always mean session names).
+--- Sentinels are compared by their `scope` tag, not by identity, so literal
+--- tables like `{ scope = "global" }` are equivalent.
+---@type table<"global"|"active"|"active_tab"|"all_tabs", Session.TargetSentinel>
+M.target = {
+  global = { scope = "global" },
+  active = { scope = "active" },
+  active_tab = { scope = "active_tab" },
+  all_tabs = { scope = "all_tabs" },
+}
+
+--- Check whether a target spec is a scope sentinel.
+---@param target table
+---@return boolean is_sentinel
+local function is_sentinel(target)
+  ---@diagnostic disable-next-line: undefined-field
+  return type(target.scope) == "string" and M.target[target.scope] ~= nil
+end
+
+--- Resolve a target spec to the matching attached sessions.
+---@param target? Session.TargetSpec #
+---   Scope sentinel (see `M.target`), session name, tabid or a list of these.
+---   If unspecified, resolves to all attached sessions.
+---@return ActiveSession<Session.Target>[] resolved #
+---   Freshly allocated, deduplicated list of matching attached sessions
+local function resolve(target)
+  if target == nil then
+    return M.get_all()
+  end
+  local target_type = type(target)
+  if target_type == "string" then
+    local named = M.get_named(target)
+    return named and { named } or {}
+  elseif target_type == "number" then
+    local tab = M.get_tabid(target)
+    return tab and { tab } or {}
+  elseif target_type == "table" then
+    if is_sentinel(target) then
+      local scope = target.scope
+      if scope == "global" then
+        local global = M.get_global()
+        return global and { global } or {}
+      elseif scope == "active" then
+        local active = M.get_tabid() or M.get_global()
+        return active and { active } or {}
+      elseif scope == "active_tab" then
+        local tab = M.get_tabid()
+        return tab and { tab } or {}
+      end
+      return vim.tbl_values(M.get_tabs())
+    end
+    local seen = {} ---@type table<table, true?>
+    local resolved = {}
+    for _, sub in ipairs(target) do
+      for _, session in ipairs(resolve(sub)) do
+        if not seen[session] then
+          seen[session] = true
+          resolved[#resolved + 1] = session
+        end
+      end
+    end
+    return resolved
+  end
+  log.error("Invalid session target: `%s`", target)
+  return {}
+end
+
+--- Detach from the sessions matching the target (or all active sessions if unspecified).
+---@param target? Session.TargetSpec #
+---   The scope (see `M.target`)/session name/tabid to detach from, or a list of these.
+---   If unspecified, detaches all sessions.
 ---@param reason? Session.DetachReasonBuiltin|string #
 ---   Pass a custom reason to detach handlers. Defaults to `request`.
 ---@param opts? Session.DetachOpts & PassthroughOpts
@@ -720,29 +777,14 @@ end
 function M.detach(target, reason, opts)
   reason = reason or "request"
   opts = opts or {}
-  if not target then
+  if target == nil then
     return M.detach_all(reason, opts)
-  -- Just assume no one names sessions like this. Alternative: expose M.detach_target = {global = {}, active = {}, ...} as an enum?
-  elseif target == "__global" then
-    return detach_global(reason, opts)
-  elseif target == "__active" then
-    return detach_tabpage(nil, reason, opts) or detach_global(reason, opts)
-  elseif target == "__active_tab" then
-    return detach_tabpage(nil, reason, opts)
-  elseif target == "__all_tabs" then
-    return detach_tabpage(vim.tbl_keys(list_active_tabpage_sessions()), reason, opts)
   end
-  local target_type = type(target)
-  if target_type == "string" then
-    return detach_named(target, reason, opts)
-  elseif target_type == "number" then
-    return detach_tabpage(target, reason, opts)
-  elseif target_type == "table" then
-    -- stylua: ignore
-    return vim.iter(target):map(function(v) return M.detach(v, reason, opts) end):any(function(v) return v end)  ---@diagnostic disable-line: redundant-parameter
+  local resolved = resolve(target)
+  for _, session in ipairs(resolved) do
+    session:detach(reason, opts)
   end
-  log.error("Invalid detach target: `%s`", target)
-  return false
+  return #resolved > 0
 end
 
 local autosave_group

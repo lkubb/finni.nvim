@@ -1078,9 +1078,9 @@ Configure plugin logging.
 
   </summary>
 
-* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`
@@ -1346,6 +1346,11 @@ vim.g.finni_config = {
 ### `finni.session` (Module)
 
 Interactive API, (mostly) compatible with stevearc/resession.nvim.
+
+**Fields:**
+
+* **target** `table<("global"|"active"|"active_tab"|"all_tabs"),`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`>`\
+  Session addressing scopes, e.g. for `detach`. See `finni.core.session.target`.
 <a id="finni.session.save()"></a>
 <details>
   <summary>
@@ -1671,11 +1676,12 @@ but _not_ when loading a tab-scoped session.
 
   </summary>
 
-Detach from the session that contains the target (or all active sessions if unspecified).
+Detach from the sessions matching the target (or all active sessions if unspecified).
 
 **Parameters:**
-  * **target**? `("__global"|"__active"|"__active_tab"|"__all_tabs"|string|integer...)`\
-    The scope/session name/tabid to detach from. If unspecified, detaches all sessions.
+  * **target**? [`finni.core.Session.TargetSpec`](<#finni.core.Session.TargetSpec>)\
+    The scope (see `M.target`)/session name/tabid to detach from, or a list of these.
+       If unspecified, detaches all sessions.
 
   * **reason**? `(`[`finni.core.Session.DetachReasonBuiltin`](<#finni.core.Session.DetachReasonBuiltin>)`|string)`\
     Pass a custom reason to detach handlers. Defaults to `request`.
@@ -4930,6 +4936,31 @@ The associated session is tab-scoped to this specific tab
 * **tab_scoped** `true`
 * **tabid** [`finni.core.TabID`](<#finni.core.TabID>)
 
+<a id="finni.core.Session.TargetSentinel"></a>
+### `finni.core.Session.TargetSentinel` (Class)
+
+A session addressing scope. Use the constants in `finni.core.session.target`
+or equivalent literal tables - sentinels are compared by their `scope` tag.
+
+**Fields:**
+
+* **scope** `("global"|"active"|"active_tab"|"all_tabs")`\
+  The scope to address:
+  `global` - the attached global session.
+  `active` - the current tabpage's session, falling back to the global one.
+  `active_tab` - the current tabpage's session only.
+  `all_tabs` - all attached tab-scoped sessions.
+
+<a id="finni.core.Session.TargetSpec"></a>
+### `finni.core.Session.TargetSpec` (Alias)
+
+**Type:** `(`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string|`[`finni.core.TabID`](<#finni.core.TabID>)`|`[`finni.core.Session.TargetSentinel`](<#finni.core.Session.TargetSentinel>)`|string...)`
+
+Addresses attached sessions in session operations like detaching.
+Strings always refer to session names, numbers to tabpage IDs.
+Lists can mix all forms and resolve to the deduplicated union.
+
+
 <a id="finni.core.Snapshot"></a>
 ### `finni.core.Snapshot` (Class)
 
@@ -5234,14 +5265,6 @@ Nvim tab ID
 **Type:** `integer`
 
 Nvim window ID
-
-
-<a id="finni.log.ConfigLevel"></a>
-### `finni.log.ConfigLevel` (Alias)
-
-**Type:** `("trace"|"debug"|"info"|"warn"|"error"|"off")`
-
-Log level name in lowercase, for user config
 
 
 <a id="finni.log.Level"></a>
@@ -5684,9 +5707,9 @@ Configure plugin logging
 
 **Fields:**
 
-* **level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to log at. Defaults to `warn`.
-* **notify_level**? [`finni.log.ConfigLevel`](<#finni.log.ConfigLevel>)\
+* **notify_level**? `("trace"|"debug"|"info"|"warn"|"error"|"off")`\
   Minimum level to use `vim.notify` for. Defaults to `warn`.
 * **notify_opts**? `table`\
   Options to pass to `vim.notify`. Defaults to `{ title = "Finni" }`

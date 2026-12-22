@@ -1134,6 +1134,10 @@ respected for all extensions).
 
     Interactive API, (mostly) compatible with stevearc/resession.nvim.
 
+    Fields: ~
+      • {target} `table<("global"|"active"|"active_tab"|"all_tabs"),`|finni.core.Session.TargetSentinel|`>`
+          Session addressing scopes, e.g. for `detach`. See
+          `finni.core.session.target`.
 
 save({name}, {opts})                                      *finni.session.save()*
     Save the current global state to disk
@@ -1452,13 +1456,13 @@ load({name}, {opts})                                      *finni.session.load()*
 }}}
 
 detach({target}, {reason}, {opts})                      *finni.session.detach()*
-    Detach from the session that contains the target (or all active sessions
+    Detach from the sessions matching the target (or all active sessions
     if unspecified).
 
     Parameters: ~
-      • {target}? `("__global"|"__active"|"__active_tab"|"__all_tabs"|string|integer...)`
-          The scope/session name/tabid to detach from. If unspecified,
-          detaches all sessions.
+      • {target}? `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
+          The scope (see `M.target`)/session name/tabid to detach from, or a
+          list of these. If unspecified, detaches all sessions.
       • {reason}? `(`|finni.core.Session.DetachReasonBuiltin|`|string)`
           Pass a custom reason to detach handlers. Defaults to `request`.
       • {opts}? `(`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`)`
@@ -4430,6 +4434,20 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
     Fields: ~
       • {tab_scoped} `true`
       • {tabid} |finni.core.TabID|
+
+                                             *finni.core.Session.TargetSentinel*
+`finni.core.Session.TargetSentinel` (CLASS) ~
+
+    A session addressing scope. Use the constants in
+    `finni.core.session.target` or equivalent literal tables - sentinels
+    are compared by their `scope` tag.
+
+    Fields: ~
+      • {scope} `("global"|"active"|"active_tab"|"all_tabs")`
+          The scope to address: `global` - the attached global session.
+          `active` - the current tabpage’s session, falling back to the
+          global one. `active_tab` - the current tabpage’s session only.
+          `all_tabs` - all attached tab-scoped sessions.
 
                                                            *finni.core.Snapshot*
 `finni.core.Snapshot` (CLASS) ~

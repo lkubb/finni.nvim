@@ -269,7 +269,7 @@ function M.load(autosession, opts)
     if load_opts.reset then
       Session.detach_all("load", load_opts)
     else
-      Session.detach("__global", "load", load_opts)
+      Session.detach(Session.target.global, "load", load_opts)
     end
     session = session:restore(load_opts, snapshot)
   else
@@ -289,7 +289,7 @@ function M.load(autosession, opts)
       -- This would usually be done by snapshot restoration, but we're not restoring anything now
       require("finni.core.layout").close_everything()
     else
-      Session.detach("__global", "load", { save = load_opts.save })
+      Session.detach(Session.target.global, "load", { save = load_opts.save })
     end
     -- The session did not exist, need to save to initialize an empty one.
     -- First, change cwd to workspace root since we're saving/restoring cwd.

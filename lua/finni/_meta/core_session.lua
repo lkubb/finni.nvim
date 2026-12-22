@@ -61,6 +61,21 @@
 --- Options for detaching sessions
 ---@alias Session.DetachOpts finni.SideEffects.Reset & finni.SideEffects.Save
 
+--- A session addressing scope. Use the constants in `finni.core.session.target`
+--- or equivalent literal tables - sentinels are compared by their `scope` tag.
+---@class Session.TargetSentinel
+---@field scope "global"|"active"|"active_tab"|"all_tabs" #
+--- The scope to address:
+--- `global` - the attached global session.
+--- `active` - the current tabpage's session, falling back to the global one.
+--- `active_tab` - the current tabpage's session only.
+--- `all_tabs` - all attached tab-scoped sessions.
+
+--- Addresses attached sessions in session operations like detaching.
+--- Strings always refer to session names, numbers to tabpage IDs.
+--- Lists can mix all forms and resolve to the deduplicated union.
+---@alias Session.TargetSpec Session.TargetSentinel|string|TabID|(Session.TargetSentinel|string|TabID)[]
+
 --- Detach reasons are passed to avoid unintended side effects during operations. They are passed to
 --- detach hooks as well. These are the ones built in to the core session handling.
 ---@alias Session.DetachReasonBuiltin "delete"|"load"|"quit"|"request"|"save"|"tab_closed"

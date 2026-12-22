@@ -267,8 +267,11 @@ function M.load(name, opts)
   end
 end
 
---- Detach from the session that contains the target (or all active sessions if unspecified).
+--- Detach from the sessions matching the target (or all active sessions if unspecified).
 M.detach = Session.detach
+
+--- Session addressing scopes, e.g. for `detach`. See `finni.core.session.target`.
+M.target = Session.target
 
 --- List all available saved sessions in session dir
 ---@param opts? DirParam

@@ -153,45 +153,49 @@ T["detach"]["autosaves each session per its own autosave_enabled"] = function()
   no(util.path.exists(tab_other_file))
 end
 
-T["detach"]["__global"] = function()
-  session.detach("__global")
+T["detach"]["scope global"] = function()
+  session.detach({ scope = "global" })
   eq(get_sess("get_global"), nil)
   eq(get_sess("get_tabid", 2), "tab")
   eq(get_sess("get_tabid", 3), "tab_other")
 end
 
-T["detach"]["__active with global"] = function()
-  session.detach("__active")
+T["detach"]["scope active with global"] = function()
+  session.detach({ scope = "active" })
   eq(get_sess("get_global"), nil)
   eq(get_sess("get_tabid", 2), "tab")
   eq(get_sess("get_tabid", 3), "tab_other")
 end
 
-T["detach"]["__active with tab"] = function()
+T["detach"]["scope active with tab"] = function()
   child.cmd("tabnext")
-  session.detach("__active")
+  session.detach({ scope = "active" })
   eq(get_sess("get_global"), "global")
   eq(get_sess("get_tabid", 2), nil)
   eq(get_sess("get_tabid", 3), "tab_other")
 end
 
-T["detach"]["__active_tab with active global"] = function()
-  session.detach("__active_tab")
+T["detach"]["scope active_tab with active global"] = function()
+  session.detach({ scope = "active_tab" })
   eq(get_sess("get_global"), "global")
   eq(get_sess("get_tabid", 2), "tab")
   eq(get_sess("get_tabid", 3), "tab_other")
 end
 
-T["detach"]["__active_tab with active tab"] = function()
+T["detach"]["scope active_tab with active tab"] = function()
   child.cmd("tabnext")
-  session.detach("__active_tab")
+  session.detach({ scope = "active_tab" })
   eq(get_sess("get_global"), "global")
   eq(get_sess("get_tabid", 2), nil)
   eq(get_sess("get_tabid", 3), "tab_other")
 end
 
-T["detach"]["__all_tabs"] = function()
-  session.detach("__all_tabs")
+T["detach"]["scope all_tabs"] = function()
+  -- Use the exported constants (serialized over RPC, proving tag comparison)
+  child.lua_func(function()
+    local core = require("finni.core.session")
+    core.detach(core.target.all_tabs)
+  end)
   eq(get_sess("get_global"), "global")
   eq(get_sess("get_tabid", 2), nil)
   eq(get_sess("get_tabid", 3), nil)
@@ -220,9 +224,28 @@ T["detach"]["specific tabid"] = function()
   eq(get_sess("get_tabid", 3), nil)
 end
 
-T["detach"]["list of named/tabid/special"] = function()
-  session.detach({ "__active", 2, "tab_other" })
+T["detach"]["list of named/tabid/scope"] = function()
+  session.detach({ { scope = "active" }, 2, "tab_other" })
   eq(get_sess("get_all"), {})
+end
+
+T["detach"]["list deduplicates overlapping targets"] = function()
+  child.lua_func(function()
+    require("finni.core.session").get_named("tab"):add_hook("detach", function()
+      vim.g.tab_detach_count = (vim.g.tab_detach_count or 0) + 1
+    end)
+  end)
+  -- Tab 2's session is matched by the scope, the tabid and its name
+  session.detach({ { scope = "all_tabs" }, 2, "tab" })
+  eq(child.g.tab_detach_count, 1)
+  eq(get_sess("get_tabs"), {})
+end
+
+T["detach"]["magic strings are plain session names"] = function()
+  -- The former "__global" etc. string sentinels are gone: strings always
+  -- refer to session names, so this matches nothing here
+  no(session.detach("__global"))
+  eq(get_sess("get_all"), { "global", "tab", "tab_other" })
 end
 
 T["save_all"] = function()
