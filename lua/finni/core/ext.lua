@@ -199,7 +199,8 @@ function M.call(stage_name, snapshot, ...)
           stage_name,
           snapshot[ext_name]
         )
-        local ok, err = pcall(extmod[stage_name], snapshot[ext_name], ...)
+        -- The cast erases the union of stage signatures, which pcall cannot match
+        local ok, err = pcall(extmod[stage_name] --[[@as fun(...: any)]], snapshot[ext_name], ...)
         if not ok then
           log.error("Extension `%s` %s error: %s", ext_name, stage_name, err)
         end

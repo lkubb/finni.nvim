@@ -168,8 +168,8 @@ end
 --- Search through tables in descending priority for a non-nil key or return default.
 --- Note: This being in the `opts` namespace does not carry any semantic meaning, it does not
 --- operate on neovim options.
----@generic Opts: table, Key, Default
----@param name std.ConstTpl<Key> Key to look for
+---@generic Opts: table, const Key, Default
+---@param name Key Key to look for
 ---@param default Default Default value if not found
 ---@param ... Opts... Option tables to search in (descending priority)
 ---@return std.RawGet<Opts, Key>|Default opt_or_default #
@@ -187,8 +187,8 @@ end
 --- treats it the same as a missing key and returns the default.
 --- Note: This being in the `opts` namespace does not carry any semantic meaning, it does not
 --- operate on neovim options.
----@generic Opts: table, Key, Default, AutoMapped
----@param name std.ConstTpl<Key> Key to look for
+---@generic Opts: table, const Key, Default, AutoMapped
+---@param name Key Key to look for
 ---@param default AutoMapped Value `auto` should be mapped to
 ---@param ... Opts... Option tables to search in (descending priority)
 ---@return std.RawGet<Opts, Key>|AutoMapped #

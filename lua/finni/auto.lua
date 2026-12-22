@@ -56,7 +56,9 @@ local function current_autosession()
 end
 
 --- Merge save/load opts for passing into core funcs.
----@generic T: (SaveOpts & PassthroughOpts|LoadOpts & PassthroughOpts)?
+--- `opts` is intended to be `(SaveOpts|LoadOpts) & PassthroughOpts` - emmylua 0.24+
+--- cannot match intersection types against any generic constraint, hence none.
+---@generic T
 ---@param opts? T Opts passed to the function
 ---@param cur ActiveAutosession<Session.Target>|AutosessionContext Autosession to operate on
 ---@param defaults? T Call-specific defaults
@@ -662,8 +664,12 @@ function M.reset(opts)
     return
   end
   if session:is_attached() then
-    ---@cast session ActiveSession<Session.Target>
-    session = session:detach("delete", { reset = true, save = false })
+    -- Inline cast instead of @cast: reassigning a flow-narrowed variable trips
+    -- up emmylua 0.24+, which checks against the narrowed type
+    session = (session --[[@as ActiveSession<Session.Target>]]):detach(
+      "delete",
+      { reset = true, save = false }
+    )
   else
     opts.reload = false
   end

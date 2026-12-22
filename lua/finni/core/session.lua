@@ -154,6 +154,10 @@ function Session.new(name, session_file, state_dir, context_dir, opts, tabid, ne
     session_file = session_file,
     state_dir = state_dir,
     context_dir = context_dir,
+    -- We need to query defaults for these values during load since we cannot
+    -- dynamically reconfigure them easily
+    autosave_enabled = util.opts.coalesce("autosave_enabled", false, opts, Config.session) --[[@as boolean]],
+    autosave_interval = opts.autosave_interval or Config.session.autosave_interval,
     -- internals
     name = name,
     tabid = tabid ~= true and tabid or nil,
@@ -163,12 +167,11 @@ function Session.new(name, session_file, state_dir, context_dir, opts, tabid, ne
     _on_detach = {},
   }
   for _, opt in ipairs(SESSION_OPTS) do
-    config[opt] = opts[opt] ---@diagnostic disable-line: no-unknown
+    -- The nil-guard keeps the autosave defaults above from being clobbered
+    if opts[opt] ~= nil then
+      config[opt] = opts[opt] ---@diagnostic disable-line: no-unknown
+    end
   end
-  -- We need to query defaults for these values during load since we cannot
-  -- dynamically reconfigure them easily
-  config.autosave_enabled = util.opts.coalesce("autosave_enabled", false, opts, Config.session) ---@diagnostic disable-line: assign-type-mismatch
-  config.autosave_interval = opts.autosave_interval or Config.session.autosave_interval
   ---@type PendingSession<T>|IdleSession<T>
   local self
   if needs_restore then ---@diagnostic disable-line: unnecessary-if
@@ -192,7 +195,8 @@ function Session.new(name, session_file, state_dir, context_dir, opts, tabid, ne
   if Config.session.on_detach then
     self:add_hook("detach", Config.session.on_detach)
   end
-  return self
+  -- emmylua cannot unify the opaque generic T with the overloads' expanded target union
+  return self ---@diagnostic disable-line: return-type-mismatch
 end
 
 function Session.from_snapshot(name, session_file, state_dir, context_dir, opts)
@@ -341,7 +345,8 @@ function IdleSession:attach()
   end
   self = setmetatable(self, { __index = ActiveSession })
   ---@cast self ActiveSession<T>
-  registry[#registry + 1] = self
+  -- emmylua cannot unify the opaque generic T with the expanded target union
+  registry[#registry + 1] = self ---@diagnostic disable-line: assign-type-mismatch
   for _, hook in ipairs(self._on_attach) do
     local res, msg = pcall(hook, self)
     if not res then

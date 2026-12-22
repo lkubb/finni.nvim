@@ -79,7 +79,8 @@ local function parse_jumplist(winid, tabnr, winnr, buflist)
     local bufname = vim.api.nvim_buf_get_name(jump.bufnr)
     if bufname ~= "" then
       parsed[#parsed + 1] = {
-        buflist:add(vim.fn.fnamemodify(bufname, ":p")),
+        -- The cast selects BufList:add's non-nil return overload
+        buflist:add(vim.fn.fnamemodify(bufname, ":p") --[[@as string - ""]]),
         jump.lnum,
         jump.col,
       }
@@ -498,7 +499,7 @@ local function set_winlayout_data(layout, scale_factor, buflist)
             util.try_log_else(
               extmod.load_win,
               { [1] = "Extension `%s` load_win error: %s", [2] = win.extension, notify = true },
-              ---@param new_winid integer
+              ---@param new_winid? integer
               function(new_winid)
                 new_winid = new_winid or win.winid
                 win.winid = new_winid

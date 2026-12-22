@@ -150,11 +150,11 @@ function M.git_info(opts)
     -- because we're in an empty repo. In this case, git just returns HEAD for the 4th one.
     return
   end
-  local toplevel = assert(stdout[1])
-  local gitdir_r = assert(stdout[2])
-  local commongitdir = assert(stdout[3])
+  local toplevel = stdout[1]
+  local gitdir_r = stdout[2]
+  local commongitdir = stdout[3]
   -- This is not really the branch, but HEAD.
-  local branch = stdout[4]
+  local branch = stdout[4] ---@type string?
   if branch == "HEAD" then
     -- No commits in this repo yet (or during rebase)
     branch = M.current_branch({ gitdir = gitdir_r, worktree = toplevel })

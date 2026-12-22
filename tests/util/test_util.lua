@@ -36,7 +36,9 @@ end
 ---@param should_err boolean
 T["try_finally"] = function(should_err)
   child.g.caught = false
-  local res, res_1, res_2 = pcall(util.try_finally, flaky_func, function()
+  -- The cast erases try_finally's variadic generics, which pcall cannot match
+  local try_finally = util.try_finally --[[@as fun(...: any): any, any]]
+  local res, res_1, res_2 = pcall(try_finally, flaky_func, function()
     vim.g.caught = true
   end, 42, should_err)
   eq(child.g.wrong_answer, vim.NIL)

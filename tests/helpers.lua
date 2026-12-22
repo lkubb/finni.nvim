@@ -65,7 +65,7 @@ function Proxy:__newindex(k, v)
     end,
     self._mod,
     k,
-    hasupvals and ldump(v) or string.dump(v),
+    (hasupvals and ldump(v) or string.dump(v)) --[[@as string]],
     hasupvals
   )
 end

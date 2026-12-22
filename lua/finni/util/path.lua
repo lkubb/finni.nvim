@@ -14,10 +14,11 @@ M.is_mac = uv.os_uname().sysname == "Darwin"
 ---@type string
 M.sep = M.is_windows and "\\" or "/"
 
---- Automatic uv error propagation and handle closing
----@overload fun(handle?: integer|uv.luv_dir_t, opts?: {is_dir?: boolean, ignore: string[]}): fun<T>(...: T...): T...
+--- Automatic uv error propagation and handle closing.
+--- Note: With `ignore`, the first return can actually be nil despite the
+--- annotation - only use it when discarding the return values.
 ---@param handle? integer|uv.luv_dir_t
----@param opts? {is_dir?: boolean, ignore: nil}
+---@param opts? {is_dir?: boolean, ignore?: string[]}
 ---@return fun<T1, T>(arg: T1, ...: T...): std.NotNull<T1>, T...
 local function uverr(handle, opts)
   opts = opts or {}

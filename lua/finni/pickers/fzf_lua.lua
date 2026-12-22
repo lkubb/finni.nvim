@@ -35,8 +35,8 @@ end
 
 --- Resolve all selected entries. fzf-lua passes every selected line to actions,
 --- so with `--multi` enabled, destructive actions must act on all of them.
----@overload fun(self: FZFFinni, typ: "project"|"manual", items?: string[]): string[]
----@overload fun(self: FZFFinni, typ: "auto"|"auto_all", items?: string[]): {session: string, project: string}[]
+---@overload fun(typ: "project"|"manual", items?: string[]): string[]
+---@overload fun(typ: "auto"|"auto_all", items?: string[]): {session: string, project: string}[]
 ---@param typ PickerTypes
 ---@param items? string[]
 ---@return (string|{session: string, project: string})[]

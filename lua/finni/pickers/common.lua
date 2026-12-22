@@ -214,8 +214,9 @@ end
 --- Merge picker plugin specific opts
 ---@param typ PickerTypes
 ---@param ... table Variadic tables to merge on top of defaults
+---@return table merged_opts #
 function Picker:resolve_opts(typ, ...)
-  return vim.tbl_deep_extend("force", self.raw.default, self.raw[typ], ...)
+  return vim.tbl_deep_extend("force", self.raw.default, self.raw[typ], ...) --[[@as table]]
 end
 
 ---@param defaults Partial<PickerConfig>

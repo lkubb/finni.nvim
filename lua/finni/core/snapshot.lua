@@ -611,7 +611,8 @@ function M.restore(snapshot, opts, snapshot_ctx)
         -- We can still clear all unwanted global marks after.
         local gmark_shada = util.shada.new()
         for mark, data in pairs(snapshot.global.marks) do
-          gmark_shada:add_gmark(mark, data[1], data[2], data[3])
+          -- emmylua does not accept `string - ""` where `string` is expected
+          gmark_shada:add_gmark(mark, data[1] --[[@as string]], data[2], data[3])
         end
         util.try_log(gmark_shada.read, { "Failed to restore global marks: %s" }, gmark_shada)
         util.try_log(function()
