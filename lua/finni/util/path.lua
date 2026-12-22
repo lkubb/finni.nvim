@@ -263,21 +263,17 @@ function M.ls(dir, predicate, order_by)
     table.sort(ret, function(a, b)
       return a[1] < b[1]
     end)
-  elseif order_by == "modification_time" then
-    -- Sort by modification_time
-    local default = { mtime = { sec = 0 } }
+  elseif order_by == "modification_time" or order_by == "creation_time" then
+    -- Sort in descending order (most recent first).
+    -- Stat each entry once up front instead of inside the comparator.
+    local key = order_by == "modification_time" and "mtime" or "birthtime"
+    local times = {} ---@type table<string, integer>
+    for _, entry in ipairs(ret) do
+      local stat = uv.fs_stat(entry[1])
+      times[entry[1]] = stat and stat[key].sec or 0
+    end
     table.sort(ret, function(a, b)
-      local file_a = uv.fs_stat(a[1]) or default
-      local file_b = uv.fs_stat(b[1]) or default
-      return file_a.mtime.sec > file_b.mtime.sec
-    end)
-  elseif order_by == "creation_time" then
-    -- Sort by creation_time in descending order (most recent first)
-    local default = { birthtime = { sec = 0 } }
-    table.sort(ret, function(a, b)
-      local file_a = uv.fs_stat(a[1]) or default
-      local file_b = uv.fs_stat(b[1]) or default
-      return file_a.birthtime.sec > file_b.birthtime.sec
+      return times[a[1]] > times[b[1]]
     end)
   elseif type(order_by) == "function" then
     table.sort(ret, order_by)
