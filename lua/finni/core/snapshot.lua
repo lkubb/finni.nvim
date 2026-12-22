@@ -475,6 +475,16 @@ function M.save_as(name, opts, target_tabpage, session_file, state_dir, context_
     end)
   end
   util.path.write_json_file(session_file, snapshot)
+  local cwd ---@type string?
+  if snapshot.tab_scoped then
+    cwd = (snapshot.tabs[1] or {}).cwd
+  else
+    cwd = snapshot.global.cwd
+  end
+  util.path.write_json_file(
+    util.path.get_session_meta_file(state_dir),
+    { cwd = cwd, tab_scoped = snapshot.tab_scoped }
+  )
   Ext.dispatch("post_save", name, opts --[[@as ext.HookOpts]], target_tabpage)
   return snapshot, included_bufs
 end

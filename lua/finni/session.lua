@@ -176,22 +176,33 @@ local function get_load_name(callback, opts)
   end
   local select_opts = { kind = "resession_load", prompt = "Load session" }
   if Config.load.detail then
-    local session_data = {} ---@type table<string,Snapshot?>
+    ---@type table<string, {cwd?: string, tab_scoped?: boolean}?>
+    local session_meta = {}
     for _, session_name in ipairs(sessions) do
-      local filename =
-        util.path.get_session_file(session_name, opts and opts.dir or Config.session.dir)
-      local data = util.path.load_json_file(filename)
-      session_data[session_name] = data
+      local filename, state_dir =
+        util.path.get_session_paths(session_name, opts and opts.dir or Config.session.dir)
+      ---@type {cwd?: string, tab_scoped?: boolean}?
+      local meta = util.path.load_json_file(util.path.get_session_meta_file(state_dir))
+      if not meta then
+        -- Sessions saved before the meta sidecar existed: parse the full snapshot
+        local data = util.path.load_json_file(filename) ---@type Snapshot?
+        if data then
+          meta = {
+            tab_scoped = data.tab_scoped,
+            cwd = data.tab_scoped and assert(assert(data.tabs[1]).cwd) or data.global.cwd,
+          }
+        end
+      end
+      session_meta[session_name] = meta
     end
     select_opts.format_item = function(session_name)
-      local data = session_data[session_name]
+      local meta = session_meta[session_name]
       local formatted = session_name
-      if data then
-        if data.tab_scoped then
-          local tab_cwd = assert(assert(data.tabs[1]).cwd)
-          formatted = formatted .. (" (tab) [%s]"):format(util.path.shorten_path(tab_cwd))
+      if meta and meta.cwd then
+        if meta.tab_scoped then
+          formatted = formatted .. (" (tab) [%s]"):format(util.path.shorten_path(meta.cwd))
         else
-          formatted = formatted .. (" [%s]"):format(util.path.shorten_path(data.global.cwd))
+          formatted = formatted .. (" [%s]"):format(util.path.shorten_path(meta.cwd))
         end
       end
       return formatted

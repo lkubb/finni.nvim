@@ -454,6 +454,14 @@ function M.get_session_file(name, dirname)
   return M.join(M.get_session_dir(dirname), filename)
 end
 
+--- Get the path to the lightweight session metadata file inside a session's state dir.
+--- It carries just what listings need, so they don't have to parse full snapshots.
+---@param state_dir string Session state directory
+---@return string meta_file #
+function M.get_session_meta_file(state_dir)
+  return M.join(state_dir, "meta.json")
+end
+
 --- Get the path to the directory that holds session-associated files
 --- like modified buffer contents and corresponding undo history.
 --- It lives under the session dir's `.state/` namespace, which session
