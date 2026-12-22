@@ -37,7 +37,10 @@
 ---@field last_win_pos? table<string, AnonymousMark> #
 --- Window (ID as string)-specific cursor positions
 ---@field need_edit? boolean #
---- Indicates the buffer needs :edit to be initialized correctly (autocmds are suppressed during session load)
+--- Set while the buffer's restoration completion is pending (armed on `BufEnter`).
+--- `true` when completing requires a re-:edit because the buffer was loaded while
+--- autocmds were suppressed. `false` for lazily restored buffers, which are only
+--- loaded (with events enabled) when first entered. Unset once consumed.
 ---@field pending_modifications? boolean #
 --- Only used for buffers with unsaved modifications. Indicates the buffer has been loaded
 --- during session load, but has not been initialized completely because it never has been accessed.

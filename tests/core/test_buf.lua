@@ -12,15 +12,6 @@ local T, child = helpers.new_test({ setup = true })
 
 local buf = child.mod("core.buf")
 
--- Need to patch restore_soon because it returns data that cannot be serialized
----@diagnostic disable-next-line: duplicate-set-field
-rawset(buf, "restore_soon", function(...)
-  child.lua_func(function(...)
-    ---@diagnostic disable-next-line: param-type-mismatch
-    require("finni.core.buf").restore_soon(...)
-  end, ...)
-end)
-
 local function update_ctx(upd, bufnr)
   ---@diagnostic disable-next-line: redefined-local
   child.lua_func(function(upd, bufnr)
@@ -508,172 +499,68 @@ T["restore"]["does not trigger :edit before lazy.nvim VeryLazy event is done"] =
   ok(child.api.nvim_buf_get_var(bufnr, "finni_ctx").initialized)
 end
 
-T["restore_soon"] = MiniTest.new_set()
-
-T["restore_soon"]["works"] = function()
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, { timeout = 1 })
-  vim.uv.sleep(10)
-  local bufs = child.filter_bufs(vim.pesc(b.name))
-  some(bufs)
+--- Count buffer reads from disk to tell whether a re-:edit happened.
+local function arm_read_counter()
+  child.lua_func(function()
+    vim.api.nvim_create_autocmd("BufReadPost", {
+      callback = function()
+        vim.g.buf_read_cnt = (vim.g.buf_read_cnt or 0) + 1
+      end,
+    })
+  end)
 end
 
-T["restore_soon"]["triggers on CursorHold"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
+T["restore"]["lazy defers loading until first entry"] = function()
+  local tmp = vim.fn.tempname() .. ".txt"
+  vim.fn.writefile({ "line 1", "line 2", "line 3", "line 4" }, tmp)
   local ss = get_snapshot_data()
   local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, { timeout = 9999 })
-  vim.uv.sleep(50)
-  local bufs = child.filter_bufs(vim.pesc(b.name))
-  none(bufs)
-  child.go.eventignore = ""
-  child.api.nvim_exec_autocmds("CursorHold", {})
-  bufs = child.filter_bufs(vim.pesc(b.name))
-  some(bufs)
+  b.name = tmp
+  b.last_pos = { 3, 0 }
+  b.marks = { m = { 2, 1 } }
+  local bufnr = buf.restore(b, ss, nil, { lazy = true })
+  -- The buffer exists listed but unloaded, with completion armed
+  no(child.api.nvim_buf_is_loaded(bufnr))
+  ok(child.api.nvim_get_option_value("buflisted", { buf = bufnr }))
+  eq(child.api.nvim_buf_get_var(bufnr, "finni_ctx").need_edit, false)
+  eq(child.api.nvim_buf_get_var(bufnr, "finni_ctx").initialized, false)
+  -- Entering loads it naturally and completes restoration without a re-:edit
+  arm_read_counter()
+  child.cmd("buffer " .. bufnr)
+  ok(child.api.nvim_buf_is_loaded(bufnr))
+  child.wait(function()
+    return child.api.nvim_buf_get_var(bufnr, "finni_ctx").initialized == true
+  end, 2000, "Timeout waiting for buffer restoration to complete")
+  eq(child.g.buf_read_cnt, 1) -- a single read: the natural load, no redundant :edit
+  eq(child.api.nvim_buf_get_mark(bufnr, "m"), { 2, 1 })
+  eq(child.api.nvim_win_get_cursor(0), { 3, 0 })
 end
 
-T["restore_soon"]["respects timeout"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
+T["restore"]["lazy buffers loaded with suppressed events get re-:edited"] = function()
+  local tmp = vim.fn.tempname() .. ".txt"
+  vim.fn.writefile({ "line 1", "line 2", "line 3", "line 4" }, tmp)
   local ss = get_snapshot_data()
   local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, { timeout = 100 })
-  vim.uv.sleep(10)
-  local bufs = child.filter_bufs(vim.pesc(b.name))
-  none(bufs)
-  vim.uv.sleep(100)
-  bufs = child.filter_bufs(vim.pesc(b.name))
-  some(bufs)
-end
-
-T["restore_soon"]["buf.added forces early restoration"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  b.options.shiftwidth = 42
-  buf.restore_soon(b, ss, nil, { timeout = 9999 })
-  none(child.filter_bufs(vim.pesc(b.name)))
-  buf.added(b.name, b.uuid)
-  local bufs = child.filter_bufs(vim.pesc(b.name))
-  some(bufs)
-  local bufnr = bufs[1].bufnr
-  eq(child.api.nvim_get_option_value("shiftwidth", { buf = bufnr }), 42)
-end
-
-T["restore_soon"]["calls callback"] = function()
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, {
-    timeout = 1,
-    callback = function()
-      vim.g.restore_soon_callback = true
-    end,
-  })
-  vim.uv.sleep(10)
-  some(child.filter_bufs(vim.pesc(b.name)))
-  ok(child.g.restore_soon_callback)
-end
-
-T["cancel_scheduled"] = MiniTest.new_set()
-
-T["cancel_scheduled"]["cancels armed timers"] = function()
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, { timeout = 50 })
-  buf.cancel_scheduled()
-  vim.uv.sleep(100)
-  none(child.filter_bufs(vim.pesc(b.name)))
-  none(child.filter_log({ level = "error" }))
-end
-
-T["cancel_scheduled"]["cancels CursorHold autocmds"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, { timeout = 9999 })
-  local restore_aucmds = function()
-    return vim.tbl_filter(function(aucmd)
-      return (aucmd.desc or ""):find("Finni: Restore buffer", nil, true) ~= nil
-    end, child.api.nvim_get_autocmds({ event = { "CursorHold", "CursorHoldI" } }))
-  end
-  some(restore_aucmds())
-  buf.cancel_scheduled()
-  none(restore_aucmds())
-  child.go.eventignore = ""
-  child.api.nvim_exec_autocmds("CursorHold", {})
-  none(child.filter_bufs(vim.pesc(b.name)))
-end
-
-T["cancel_scheduled"]["latches an already queued timer callback"] = function()
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  child.lua_func(function(b, ss) ---@diagnostic disable-line: redefined-local
-    local buf = require("finni.core.buf") ---@diagnostic disable-line: redefined-local
-    ---@diagnostic disable-next-line: param-type-mismatch
-    buf.restore_soon(b, ss, nil, { timeout = 1 })
-    -- Pump fast (luv) events only: the timer fires and queues its vim.schedule
-    -- callback, but the deferred queue is not processed until this call returns.
-    vim.wait(20, nil, 5, true)
-    buf.cancel_scheduled()
-  end, b, ss)
-  vim.uv.sleep(20)
-  child.poke_eventloop()
-  none(child.filter_bufs(vim.pesc(b.name)))
-  none(child.filter_log({ level = "error" }))
-end
-
-T["cancel_scheduled"]["only cancels passed buffers and cleans up name keys"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
-  local ss = get_snapshot_data()
-  local b1 = ss.buffers[1] ---@cast b1 -?
-  b1.options.shiftwidth = 42
-  local b2 = vim.deepcopy(b1)
-  b2.name = vim.fs.joinpath(vim.fn.getcwd(-1, -1), "Makefile")
-  b2.uuid = "second-buf-uuid"
-  buf.restore_soon(b1, ss, nil, { timeout = 9999 })
-  buf.restore_soon(b2, ss, nil, { timeout = 9999 })
-  buf.cancel_scheduled({ [b1.uuid] = true })
-  child.go.eventignore = ""
-  child.api.nvim_exec_autocmds("CursorHold", {})
-  none(child.filter_bufs(vim.pesc(b1.name)))
-  some(child.filter_bufs(vim.pesc(b2.name)))
-  -- The name key must be gone as well, otherwise buf.added would fire the stale closure
-  buf.added(b1.name, b1.uuid)
-  local bufs = child.filter_bufs(vim.pesc(b1.name))
-  some(bufs) -- buf.added creates the buffer itself
-  ne(child.api.nvim_get_option_value("shiftwidth", { buf = bufs[1].bufnr }), 42)
-end
-
-T["cancel_scheduled"]["does not invoke the callback"] = function()
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  buf.restore_soon(b, ss, nil, {
-    timeout = 50,
-    callback = function()
-      vim.g.restore_soon_callback = true
-    end,
-  })
-  buf.cancel_scheduled()
-  vim.uv.sleep(100)
-  eq(child.g.restore_soon_callback, vim.NIL)
-end
-
-T["restore_soon"]["does not allow overwriting once scheduled"] = function()
-  child.go.eventignore = "CursorHold,CursorHoldI"
-  local ss = get_snapshot_data()
-  local b = ss.buffers[1] ---@cast b -?
-  b.options.shiftwidth = 42
-  buf.restore_soon(b, ss, nil, { timeout = 9999 })
-  none(child.filter_log({ level = "error", pattern = "twice" }))
-  b.options.shiftwidth = 41
-  buf.restore_soon(b, ss, nil, { timeout = 9999 })
-  some(child.filter_log({ level = "error", pattern = "twice" }))
-  child.go.eventignore = ""
-  child.api.nvim_exec_autocmds("CursorHold", {})
-  local bufs = child.filter_bufs(vim.pesc(b.name))
-  some(bufs)
-  local bufnr = bufs[1].bufnr
-  eq(child.api.nvim_get_option_value("shiftwidth", { buf = bufnr }), 42)
+  b.name = tmp
+  local bufnr = buf.restore(b, ss, nil, { lazy = true })
+  eq(child.api.nvim_buf_get_var(bufnr, "finni_ctx").need_edit, false)
+  arm_read_counter()
+  -- Simulate a load with suppressed events (like jumplist restoration does)
+  child.lua_func(function(bufnr) ---@diagnostic disable-line: redefined-local
+    require("finni.util").opts.with({ eventignore = "all" }, vim.fn.bufload, bufnr)
+    local ctx = require("finni.core.buf").ctx(bufnr)
+    if ctx.need_edit == false then
+      ctx.need_edit = true
+    end
+  end, bufnr)
+  ok(child.api.nvim_buf_is_loaded(bufnr))
+  eq(child.g.buf_read_cnt, vim.NIL) -- the suppressed load fired no events
+  -- Entering re-:edits the buffer to replay the suppressed autocmd cascade
+  child.cmd("buffer " .. bufnr)
+  child.wait(function()
+    return child.api.nvim_buf_get_var(bufnr, "finni_ctx").initialized == true
+  end, 2000, "Timeout waiting for buffer restoration to complete")
+  eq(child.g.buf_read_cnt, 1)
 end
 
 return T

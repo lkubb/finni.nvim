@@ -504,10 +504,17 @@ local function set_winlayout_data(layout, scale_factor, buflist)
         -- Keep track of loclist windows, we'll restore them later.
         loclist_wins[win.winid] = win
       else
-        -- This force-restores the buffer, regardless of `in_win`
+        -- All snapshot buffers have been restored at this point, this is just a lookup
+        -- (or creates an untracked buffer when the window references an unsaved one)
         local ctx = Buf.added(win.bufname, win.bufuuid)
         log.debug("Loading buffer `%s` (uuid: %s) in win %s", win.bufname, win.bufuuid, win.winid)
         vim.api.nvim_win_set_buf(win.winid, ctx.bufnr)
+        if ctx.need_edit == false then
+          -- Should not happen for window buffers (they are restored eagerly), but if a
+          -- lazily restored buffer lands in a window here, it was just loaded with
+          -- events suppressed and its completion requires the re-:edit after all.
+          ctx.need_edit = true
+        end
         if win.alt then
           -- Ensure altbuf is restored already in case user decides to switch immediately (or an autocmd causes the switch)
           Buf.added(buflist[win.alt] or win.alt --[[@as string]])
@@ -634,10 +641,16 @@ function M.restore_jumplist(winid)
               last_item[1],
               correct_buf_name
             )
-            -- Don't need to force-restore buffer, this is a technicality
+            -- Don't need to restore the buffer properly here, this is a technicality
             local bufnr = vim.fn.bufadd(last_item[1] --[[@as string]])
             if not vim.api.nvim_buf_is_loaded(bufnr) then
               vim.fn.bufload(bufnr)
+              -- This load happens with events suppressed. If it hit a lazily
+              -- restored buffer, its completion requires the re-:edit after all.
+              if (vim.b[bufnr].finni_ctx or {}).need_edit == false then
+                local jctx = Buf.ctx(bufnr)
+                jctx.need_edit = true
+              end
             end
             vim.api.nvim_win_set_buf(winid, bufnr)
           end
@@ -708,9 +721,6 @@ end
 
 --- Force-close all tabs, windows and unload all buffers.
 function M.close_everything()
-  -- Any pending deferred restores reference buffers we are about to wipe.
-  -- Firing later would resurrect them with stale snapshot data.
-  Buf.cancel_scheduled()
   local is_floating_win = vim.api.nvim_win_get_config(0).relative ~= "" ---@type boolean
   if is_floating_win then
     -- Go to the first window, which will not be floating

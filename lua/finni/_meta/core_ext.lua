@@ -45,9 +45,12 @@
 --- Called when restoring window layout. Receives the data returned by `save_win`,
 --- should return window ID of the restored window, if successful.
 ---@field on_post_bufinit? fun(data: any, visible_only: boolean) #
---- Called after **visible** buffers were loaded. Receives data from `on_save`.
---- Note that invisible buffers are not loaded at all yet and visible buffers may not have been entered,
---- which is necessary for a complete, functional restoration.
+--- Called after all snapshot buffers were restored. Receives data from `on_save`.
+--- Note that only **visible** buffers are loaded at this point. Invisible buffers exist
+--- with their saved options, but are only loaded when first entered, which also triggers
+--- the final restoration steps that make a buffer fully functional (`visible_only` is
+--- always `true` and only kept for backwards compatibility - there is no separate
+--- "all buffers loaded" stage anymore).
 ---@field on_buf_load? fun(data: any, buffer: integer) #
 --- Called when a restored buffer is entered, during the final restoration of the buffer to make it functional.
 --- Receives the relevant buffer number and the data returned by `on_save`.

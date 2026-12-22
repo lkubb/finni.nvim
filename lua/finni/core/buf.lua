@@ -32,12 +32,6 @@ local IGNORE_LOCAL_MARKS = {
   ["^"] = true, -- last insert mode exit location [RO]
 }
 
---- Keep track of bufs by name/uuid that are referenced in a snapshot,
---- but not restored yet. Useful to force-restore them earlier if necessary.
---- Entries are `[restore_it, aucmd_id, timer, cancel]`.
----@type table<BufUUID|string, [fun(), integer, uv.uv_timer_t, fun()]?>
-local scheduled_restores = {}
-
 --- Generate a UUID for a buffer.
 --- They are used to keep track of unnamed buffers between sessions
 --- and as a general identifier when preserving unwritten changes.
@@ -282,12 +276,6 @@ end
 ---@return BufContext ctx #
 ---   Buffer context of the specified buffer.
 function M.added(name, uuid)
-  -- Force-restore this buffer if scheduled already
-  if name ~= "" and scheduled_restores[name] then
-    scheduled_restores[name][1]()
-  elseif uuid and scheduled_restores[uuid] then
-    scheduled_restores[uuid][1]()
-  end
   local bufnr
   if name == "" and uuid then
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -577,7 +565,7 @@ local function finish_restore_buf(ctx, buf, snapshot)
   end
 end
 
----@type fun(ctx: BufContext, buf: Snapshot.BufData, snapshot: Snapshot)
+---@type fun(ctx: BufContext, buf: Snapshot.BufData, snapshot: Snapshot, need_edit: boolean)
 local plan_restore
 
 --- Restore a single buffer. This tries to to trigger necessary autocommands that have been
@@ -589,11 +577,35 @@ local plan_restore
 ---@param buf Snapshot.BufData Saved buffer metadata of the buffer to restore
 ---@param snapshot Snapshot Complete snapshot data
 local function restore_buf(ctx, buf, snapshot)
-  if not ctx.need_edit then
+  if ctx.need_edit == nil then
     -- prevent recursion in nvim <0.11: https://github.com/neovim/neovim/pull/29544
     return
   end
+  if vim.api.nvim_get_current_buf() ~= ctx.bufnr then
+    -- Can happen when this runs deferred (waiting for VeryLazy) and the user switched
+    -- away in the meantime. The completion logic (:edit, changelist, cursor) operates
+    -- on the current buffer, so re-arm it for the next entry instead.
+    log.debug("Buffer %s is not current anymore, rescheduling restoration", ctx)
+    return plan_restore(ctx, buf, snapshot, ctx.need_edit)
+  end
+  local need_edit = ctx.need_edit
   ctx.need_edit = nil
+  if not need_edit then
+    -- The buffer was loaded with events enabled (first entry of a lazily restored
+    -- buffer), so the autocmd cascade a re-:edit would replay has already run.
+    log.debug("Buffer %s was loaded naturally, skipping :edit", ctx)
+    util.try_log(
+      finish_restore_buf,
+      { "Failed final buffer restoration for buffer %s! Error: %s", ctx },
+      ctx,
+      buf,
+      snapshot
+    )
+    if vim.w.finni_jumplist then
+      require("finni.core.layout").restore_jumplist()
+    end
+    return
+  end
   -- This function reloads the buffer in order to trigger the proper AutoCmds
   -- by calling :edit. It doesn't work for unnamed buffers though.
   if ctx.name == "" then
@@ -664,13 +676,17 @@ local function restore_buf(ctx, buf, snapshot)
   end, { "Failed to :edit buffer %s: %s", ctx })
 end
 
---- Create the autocommand that re-:edits a buffer when it's first entered.
---- Required since events were suppressed when loading it initially, which breaks many extensions.
+--- Create the autocommand that completes a buffer's restoration when it's first entered.
+--- Buffers that were loaded while events were suppressed need a re-:edit then, which
+--- breaks many extensions otherwise. Lazily restored buffers are loaded by the entry
+--- itself with events enabled, so they skip the re-:edit (`need_edit = false`) - unless
+--- something loads them with suppressed events first and flips `need_edit` to true.
 ---@param ctx BufContext Buffer context for the buffer to schedule restoration for
 ---@param buf Snapshot.BufData Saved buffer metadata of the buffer to schedule restoration for
 ---@param snapshot Snapshot Complete snapshot data
-function plan_restore(ctx, buf, snapshot)
-  ctx.need_edit = true
+---@param need_edit boolean Whether completing the restoration requires a re-:edit
+function plan_restore(ctx, buf, snapshot, need_edit)
+  ctx.need_edit = need_edit
   vim.api.nvim_create_autocmd("BufEnter", {
     desc = "Finni: complete setup of restored buffer (1a)",
     callback = function(args)
@@ -716,6 +732,11 @@ local function restore_modified_preview(ctx, state_dir)
     function(file_lines)
       log.debug("Restoring modified buffer %s", ctx)
       vim.api.nvim_buf_set_lines(ctx.bufnr, 0, -1, true, file_lines)
+      -- set_lines loads the buffer as a side effect - with events suppressed,
+      -- so a pending lazy restoration requires the re-:edit after all
+      if ctx.need_edit == false then
+        ctx.need_edit = true
+      end
       -- Ensure autocmd :edit works. It will trigger the final restoration.
       -- Don't do it for unnamed buffers since :edit cannot be called for them.
       if ctx.name ~= "" then
@@ -736,8 +757,12 @@ end
 ---@param buf Snapshot.BufData Saved buffer metadata for the buffer
 ---@param snapshot Snapshot Complete snapshot data
 ---@param state_dir? string Path snapshot-associated data is written to (modified buffers).
+---@param opts? {lazy?: boolean} #
+---   lazy: Don't load the buffer now, defer materialization until it is first entered.
+---   Used for buffers that are not displayed in a window. Buffers with persisted
+---   modifications are still materialized immediately (previews need their contents).
 ---@return BufNr bufnr Buffer number of the restored buffer
-function M.restore(buf, snapshot, state_dir)
+function M.restore(buf, snapshot, state_dir, opts)
   local ctx = M.added(buf.name, buf.uuid)
   if ctx.initialized ~= nil then
     -- TODO: Consider the effect of multiple snapshots referencing the same buffer without `reset`
@@ -757,117 +782,42 @@ function M.restore(buf, snapshot, state_dir)
     vim.bo[ctx.bufnr].buftype = "help"
   end
   if buf.loaded then
-    -- Modeline processing runs inside bufload and is not an autocmd, so `'eventignore'`
-    -- does not suppress its errors (e.g. E518 for a modeline nvim cannot parse).
-    -- A modeline error leaves the buffer loaded regardless since the file has been read already.
-    util.try_log(vim.fn.bufload, { "Failed to load buffer %s: %s", ctx }, ctx.bufnr)
-    if vim.api.nvim_buf_is_loaded(ctx.bufnr) then
+    if opts and opts.lazy then
+      -- Don't materialize the buffer now. Its first entry loads it with events
+      -- enabled, which then completes the restoration without a re-:edit.
+      -- The save passthrough from snapshot_data covers it until then.
       ctx.restore_last_pos = true
-      -- FIXME: All autocmds are added to the same, global augroup. When detaching a session with reset,
-      --        the corresponding aucmds (and maybe Finni context) should likely be cleared though.
-      plan_restore(ctx, buf, snapshot)
+      plan_restore(ctx, buf, snapshot, false)
     else
-      -- Without a loaded buffer, there's nothing to complete via re-:edit.
-      -- snapshot_data is kept: the passthrough preserves the saved state (including
-      -- `loaded`), so the load is retried when the session is saved and loaded again.
-      ctx.initialized = true
+      -- Modeline processing runs inside bufload and is not an autocmd, so `'eventignore'`
+      -- does not suppress its errors (e.g. E518 for a modeline nvim cannot parse).
+      -- A modeline error leaves the buffer loaded regardless since the file has been read already.
+      util.try_log(vim.fn.bufload, { "Failed to load buffer %s: %s", ctx }, ctx.bufnr)
+      if vim.api.nvim_buf_is_loaded(ctx.bufnr) then
+        ctx.restore_last_pos = true
+        -- FIXME: All autocmds are added to the same, global augroup. When detaching a session with reset,
+        --        the corresponding aucmds (and maybe Finni context) should likely be cleared though.
+        plan_restore(ctx, buf, snapshot, true)
+      else
+        -- Without a loaded buffer, there's nothing to complete via re-:edit.
+        -- snapshot_data is kept: the passthrough preserves the saved state (including
+        -- `loaded`), so the load is retried when the session is saved and loaded again.
+        ctx.initialized = true
+      end
     end
   end
   ctx.last_buffer_pos = buf.last_pos
+  -- Buffers must have been listed to be included in the snapshot, so ensure they are
+  -- after restoration even when the user removed 'buflisted' from the saved options -
+  -- the default buf_filter would silently drop them from the next save otherwise.
+  if buf.options.buflisted == nil then
+    vim.bo[ctx.bufnr].buflisted = true
+  end
   util.opts.restore_buf(ctx.bufnr, buf.options)
   if state_dir and snapshot.modified and snapshot.modified[buf.uuid] then
     restore_modified_preview(ctx, state_dir)
   end
   return ctx.bufnr
-end
-
---- Schedule restoration of a buffer soon. Either waits for `CusorHold[I]` event
---- or timeout. Used to restore hidden buffers (those not displayed in a window).
----@param buf Snapshot.BufData Saved buffer metadata for the buffer
----@param snapshot Snapshot Complete snapshot data
----@param state_dir? string Path snapshot-associated data is written to (modified buffers).
----@param opts? {timeout?: integer, callback?: fun(buf: Snapshot.BufData)}
----@return fun()? restore_it #
----   Restoration function, can be called manually to force earlier restoration.
----   Undefined if a buffer with the same UUID was already scheduled.
-function M.restore_soon(buf, snapshot, state_dir, opts)
-  if scheduled_restores[buf.uuid] then
-    -- NOTE: Can also happen when two sessions share the same buffer uuid (no reset when switching
-    --       before) and are loaded in rapid succession.
-    log.error(
-      "Scheduled restoration of buf `%s` (UUID: `%s`) twice! Most likely an internal error, skipping",
-      buf.name,
-      buf.uuid
-    )
-    return
-  end
-  opts = opts or {}
-  local restore_triggered = false
-  --- Makes an already queued restore_it a no-op via the restore_triggered latch.
-  --- Note that stopping the timer is insufficient since the timer callback
-  --- could have been scheduled on the event loop already.
-  local function cancel()
-    restore_triggered = true
-    scheduled_restores[buf.uuid] = nil
-    scheduled_restores[buf.name] = nil
-  end
-  local function restore_it()
-    if restore_triggered then
-      return
-    end
-    restore_triggered = true
-    scheduled_restores[buf.uuid] = nil
-    scheduled_restores[buf.name] = nil
-    -- Don't trigger autocmds during buffer load.
-    -- Ignore all messages (including swapfile messages) during buffer restoration
-    util.try_finally(util.opts.with, function()
-      -- Always call callback after restoration attempt
-      if opts.callback then
-        opts.callback(buf)
-      end
-    end, { eventignore = "all", shortmess = "aAF" }, M.restore, buf, snapshot, state_dir)
-  end
-  local aucmd_id = vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-    once = true,
-    desc = ("Finni: Restore buffer %s not shown in window"):format(buf.uuid),
-    callback = restore_it,
-  })
-  -- Relying on CursorHold[I] events only would defer execution until neovim is focused,
-  -- which is suboptimal, especially since it causes autosave warnings because the session
-  -- is still loading. Cap restoration to <timeout>.
-  local timer = vim.defer_fn(restore_it, opts.timeout or 1000) ---@type uv.uv_timer_t
-  scheduled_restores[buf.uuid] = { restore_it, aucmd_id, timer, cancel }
-  if buf.name ~= "" then
-    scheduled_restores[buf.name] = { restore_it, aucmd_id, timer, cancel }
-  end
-  return restore_it
-end
-
---- Cancel pending deferred buffer restorations (timers + `CursorHold[I]` autocmds).
---- Prevents scheduled restorations of a previous session load from firing after
---- their buffers have been wiped, which would resurrect them with stale snapshot data.
----@param only? table<BufUUID, true?> #
----   Restrict cancellation to these buffer UUIDs. Cancels all scheduled restores if unset.
-function M.cancel_scheduled(only)
-  -- Entries are keyed by both UUID and name, ensure each is only processed once
-  local seen = {} ---@type table<table, true?>
-  for key, entry in pairs(scheduled_restores) do
-    if (not only or only[key]) and not seen[entry] then
-      seen[entry] = true
-      log.debug("Cancelling scheduled restoration of buf `%s`", key)
-      entry[4]() -- latches restore_it and removes both table keys
-      if not entry[3]:is_closing() then
-        entry[3]:stop()
-        entry[3]:close()
-      end
-      -- The once=true autocmd might have consumed itself already
-      util.try_log(vim.api.nvim_del_autocmd, {
-        [1] = "Failed to delete scheduled restore autocmd for `%s`: %s",
-        [2] = key,
-        level = "trace",
-      }, entry[2])
-    end
-  end
 end
 
 --- Remove previously saved buffers and their undo history when they are

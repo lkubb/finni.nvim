@@ -12,22 +12,16 @@ local M = {}
 ---@namespace finni.core.snapshot
 ---@using finni.core
 
---- Per-load state. Deferred buffer restorations are associated with the load
---- that scheduled them, otherwise stale ones could corrupt a later load's state.
----@class snapshot.LoadState
----@field id integer Monotonic load generation
----@field scheduled_bufs table<BufUUID, true?> This load's deferred buffers that have not been restored yet
-
----@type snapshot.LoadState?
-local current_load
-local load_count = 0
+local _is_loading = false
+--- The previous load's re-:edit pump. Stopped when a new load starts,
+--- it references outdated windows by then.
 ---@type uv.uv_timer_t?
 local edit_timer
 
 --- Returns true if a session is currently being restored.
 ---@return boolean is_loading
 function M.is_loading()
-  return current_load ~= nil
+  return _is_loading
 end
 
 --- Decide whether to include a buffer.
@@ -503,13 +497,7 @@ function M.restore(snapshot, opts, snapshot_ctx)
       return v
     end) ---@type boolean
 
-  -- Keep track of buffers that are not restored immediately so we know
-  -- when snapshot restoration has finished completely. Associating them with
-  -- this specific load allows pending ones from a superseded load to be
-  -- recognized as stale (and cancelled where possible).
-  load_count = load_count + 1
-  local this_load = { id = load_count, scheduled_bufs = {} } ---@type snapshot.LoadState
-  current_load = this_load
+  _is_loading = true
   -- Stop the previous load's re-:edit pump, it references outdated windows
   if edit_timer then
     edit_timer:stop()
@@ -594,59 +582,23 @@ function M.restore(snapshot, opts, snapshot_ctx)
         (vim.o.lines - vim.o.cmdheight) / snapshot.global.height,
       }
 
-      --- Called when a scheduled buffer has been restored.
-      ---@param buf Snapshot.BufData
-      local function bufrestored(buf)
-        this_load.scheduled_bufs[buf.uuid] = nil
-        log.trace("Restored deferred buf: %s\nRemaining:%s", buf.uuid, this_load.scheduled_bufs)
-        if current_load ~= this_load then
-          -- A newer load superseded this one (or it crashed). Never touch the
-          -- global load state or fire the completion hook with this outdated snapshot.
-          log.debug(
-            "Deferred buf %s belonged to superseded load #%s, skipping completion",
-            buf.uuid,
-            this_load.id
-          )
-          return
-        end
-        if vim.tbl_isempty(this_load.scheduled_bufs) then
-          util.opts.with(
-            { eventignore = "all", shortmess = "aAF" },
-            Ext.call,
-            "on_post_bufinit",
-            snapshot,
-            false
-          )
-          current_load = nil
-          log.trace("Finished loading snapshot")
-        end
-      end
-
       ---@type integer?
       local last_bufnr
-      local timeout = 500
-      local scheduled_cnt = 0
       for _, buf in ipairs(snapshot.buffers) do
-        if buf.in_win == false then
-          local restore_it = Buf.restore_soon(
-            buf,
-            snapshot,
-            snapshot_ctx.state_dir,
-            { timeout = timeout + scheduled_cnt * 30, callback = bufrestored }
-          )
-          if restore_it then
-            this_load.scheduled_bufs[buf.uuid] = true
-            scheduled_cnt = scheduled_cnt + 1
-          end
-        else
-          -- Tolerate single failing buffers instead of aborting the whole restoration
-          last_bufnr = util.try_log(
-            Buf.restore,
-            { "Failed to restore buffer %s: %s", buf.name },
-            buf,
-            snapshot,
-            snapshot_ctx.state_dir
-          ) or last_bufnr
+        -- Buffers that are not displayed in a window are not loaded now. Their first
+        -- entry loads them with events enabled and completes their restoration;
+        -- saving reads their state from the remembered snapshot data until then.
+        -- Tolerate single failing buffers instead of aborting the whole restoration.
+        local bufnr = util.try_log(
+          Buf.restore,
+          { "Failed to restore buffer %s: %s", buf.name },
+          buf,
+          snapshot,
+          snapshot_ctx.state_dir,
+          { lazy = buf.in_win == false }
+        )
+        if bufnr and buf.loaded then
+          last_bufnr = bufnr
         end
         -- TODO: Restore buffer preview cursor
         -- Cannot restore m" here because unsaved restoration can increase
@@ -711,19 +663,14 @@ function M.restore(snapshot, opts, snapshot_ctx)
           -- FIXME: Unsure if this is expected, it's mostly inherited and does not restore jumplist at all.
           --        Consider keeping window layout intact and switching to alternative buffer/going back in
           --        jumplist instead or handling this situation during save.
-          if not last_bufnr then
-            -- We might not have restored it yet since it wasn't in a window
-            for buf in
-              vim.iter(vim.tbl_values(snapshot.buffers)):rev() ---@diagnostic disable-line: redundant-parameter
-            do
-              if buf.loaded then
-                last_bufnr = Buf.added(buf.name, buf.uuid).bufnr
-                break
-              end
-            end
-          end
           if last_bufnr then
             vim.api.nvim_win_set_buf(0, last_bufnr)
+            -- The buffer might have been restored lazily - displaying it loads it
+            -- with events suppressed, so its completion requires the re-:edit.
+            local ctx = Buf.ctx(last_bufnr)
+            if ctx.need_edit == false then
+              ctx.need_edit = true
+            end
           end
         end
       end
@@ -732,17 +679,8 @@ function M.restore(snapshot, opts, snapshot_ctx)
     end)
   end, function(_)
     -- If the above logic errors, ensure we're not stuck at loading.
-    -- Cancel only THIS load's pending deferred restores, entries belonging
-    -- to a coexisting load must survive.
     -- Consider resetting everything to how it was before?
-    util.try_log(
-      Buf.cancel_scheduled,
-      { "Failed to cancel scheduled restores: %s" },
-      this_load.scheduled_bufs
-    )
-    if current_load == this_load then
-      current_load = nil
-    end
+    _is_loading = false
   end)
 
   -- Trigger the BufEnter event manually for the current buffer.
@@ -751,10 +689,8 @@ function M.restore(snapshot, opts, snapshot_ctx)
   local curbuf = vim.api.nvim_get_current_buf()
   vim.api.nvim_exec_autocmds("BufEnter", { buffer = curbuf })
 
-  if current_load == this_load and vim.tbl_isempty(this_load.scheduled_bufs) then
-    current_load = nil
-    log.trace("Finished loading snapshot")
-  end
+  _is_loading = false
+  log.trace("Finished loading snapshot")
 
   -- Automatically restore all other windows and visible buffers. This avoids showing partially
   -- restored buffers (missing plugins/LSP annotations...) until a window is focused.
