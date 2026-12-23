@@ -76,9 +76,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The default (vfox) backend cannot install 0.10.0 (no asset
-          # digests), this activates the aqua-backed `neovim-aqua` tool alias
-          - nvim_version: 0.10.0
+          # The default (vfox) backend cannot install old releases (no asset
+          # digests), this activates the aqua-backed `neovim-aqua` tool alias.
+          # 0.10.4 is the floor here since current Debian stable (trixie) ships it.
+          - nvim_version: 0.10.4
             nvim_env_name: MISE_NEOVIM_AQUA_VERSION
           - nvim_version: 0.11.7
           - nvim_version: 0.12.7

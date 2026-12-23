@@ -461,9 +461,13 @@ function M.from_file(path)
   if not pathutil.exists(path) then
     error(("Path '%s' does not exist"):format(path))
   end
-  -- Read as a Blob: msgpackparse does not accept plain strings (it only worked
-  -- by accident via undocumented coercion of NUL-containing strings)
-  return Shada.new(vim.fn.msgpackparse(vim.fn.readfile(path, "B") --[[@as table]]))
+  -- Read and parse on the VimL side: the Blob returned by readfile() turns
+  -- into a Lua string when crossing the bridge, and whether it turns back
+  -- into a Blob for msgpackparse() depends on the content containing NUL
+  -- bytes (undocumented coercion), i.e. it would only work by luck
+  return Shada.new(
+    vim.api.nvim_eval(('msgpackparse(readfile(%s, "B"))'):format(vim.fn.string(path)))
+  )
 end
 
 return M
