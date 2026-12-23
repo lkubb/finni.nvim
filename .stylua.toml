@@ -1,5 +1,9 @@
-syntax = "LuaJIT" # Neovim embeds LuaJIT; the default `All` would accept e.g. Lua 5.4 syntax
+# Neovim embeds LuaJIT; the default `All` would accept
+# syntax that crashes at runtime, e.g. Lua 5.4 `<const>`
+syntax = "LuaJIT"
 column_width = 100
 indent_type = "Spaces"
 indent_width = 2
-sort_requires.enabled = true
+
+[sort_requires]
+enabled = true

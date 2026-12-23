@@ -31,7 +31,7 @@ end
 
 T["deleting a session named __state leaves shared data intact"] = function()
   -- Another session whose data must survive
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   sess.save("other_session", { attach = false, notify = false })
   local other_file = session_paths("other_session")
   ok(util.path.exists(other_file))
@@ -40,7 +40,7 @@ T["deleting a session named __state leaves shared data intact"] = function()
   local marker = vim.fs.joinpath(context_dir, "shared_marker")
   write_marker(marker, "precious shared data")
   -- A session named like the (former) shared dir, with state on disk
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   child.type_keys({ "i", "unsaved<Esc>" })
   sess.save("__state", { attach = false, notify = false, modified = true })
   sess.delete("__state", { notify = false })
@@ -52,7 +52,7 @@ end
 
 T["legacy layout is migrated on first access"] = function()
   -- Create a session with state through the current code...
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "i", "unsaved change<Esc>" })
   sess.save("legacy", { attach = false, notify = false, modified = true })
   local session_file, state_dir, context_dir = session_paths("legacy")

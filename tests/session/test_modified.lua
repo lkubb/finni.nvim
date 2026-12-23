@@ -33,11 +33,11 @@ end
 T["save modified"] = MiniTest.new_set()
 
 local function setup_license_mod()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg", "0", "4j", "3l", "i", "mm", "<Esc>", "x" })
-  child.screen_contains("Permmission")
+  child.screen_contains("alpmha")
   child.type_keys("u")
-  child.screen_contains("Permmmission")
+  child.screen_contains("alpmmha")
   eq(child.api.nvim_win_get_cursor(0), { 5, 4 })
 end
 
@@ -49,11 +49,11 @@ end
 local function assert_license_mod(cursor)
   cursor = cursor or { 5, 4 }
   eq(child.api.nvim_win_get_cursor(0), cursor)
-  child.screen_contains("Permmmission")
+  child.screen_contains("alpmmha")
   child.type_keys("u")
-  child.screen_contains("Permission")
+  child.screen_contains("alpha 05")
   child.type_keys({ "<C-r>", "<C-r>" })
-  child.screen_contains("Permmission")
+  child.screen_contains("alpmha")
 end
 
 local function assert_unnamed_mod(cursor)
@@ -75,17 +75,17 @@ end
 
 T["save modified"]["changes persist over restarts without restoration"] = function()
   setup_license_mod()
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   reload({ modified = true })
   reload({ modified = true })
   reload({ modified = true })
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   assert_license_mod()
 end
 
 T["save modified"]["changes in unnamed buffer persist over restarts without restoration"] = function()
   setup_unnamed_mod()
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   reload({ modified = true })
   reload({ modified = true })
   reload({ modified = true })
@@ -130,16 +130,16 @@ end
 
 T["save modified"]["changes are reflected in buffer text before restoration"] = function()
   setup_license_mod()
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   reload({ modified = true })
-  match(child.get_buftext({ pattern = "LICENSE$" }), "Permmmission")
+  match(child.get_buftext({ pattern = "alpha.txt$" }), "alpmmha")
 end
 
 T["save modified"]["changes are reflected in unnamed buffer text before restoration"] = function()
   setup_unnamed_mod()
   sess.save("test_session", { modified = true })
   local uuid = child.b.finni_ctx.uuid
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   reload({ modified = true })
   match(child.get_buftext({ uuid = uuid }), "asdf\nghij")
 end
@@ -151,8 +151,8 @@ T["save modified"]["unnamed in active window"] = function()
 end
 
 T["save modified"]["inactive window in current tab"] = function()
-  child.cmd("edit .stylua.toml")
-  child.cmd("vsplit LICENSE")
+  child.cmd("edit tests/files/charlie.txt")
+  child.cmd("vsplit tests/files/alpha.txt")
   setup_license_mod()
   child.type_keys({ "<C-w>", "p" })
   child.type_keys({ "gg", "0", "jl" })
@@ -165,7 +165,7 @@ end
 
 T["save modified"]["unnamed in inactive window in current tab"] = function()
   setup_unnamed_mod()
-  child.cmd("vsplit LICENSE")
+  child.cmd("vsplit tests/files/alpha.txt")
   setup_license_mod()
   reload({ modified = true })
   assert_license_mod()
@@ -175,7 +175,7 @@ end
 
 T["save modified"]["hidden buffer"] = function()
   setup_license_mod()
-  child.cmd("edit .stylua.toml")
+  child.cmd("edit tests/files/charlie.txt")
   child.type_keys({ "gg", "0", "jl" })
   eq(child.api.nvim_win_get_cursor(0), { 2, 1 })
   reload({ modified = true })
@@ -186,7 +186,7 @@ end
 
 T["save modified"]["unnamed hidden buffer"] = function()
   setup_unnamed_mod()
-  child.cmd("edit .stylua.toml")
+  child.cmd("edit tests/files/charlie.txt")
   child.type_keys({ "gg", "0", "jl" })
   eq(child.api.nvim_win_get_cursor(0), { 2, 1 })
   reload({ modified = true })
@@ -202,13 +202,13 @@ T["save modified"]["buffer in multiple windows"] = function()
   eq(child.api.nvim_win_get_cursor(0), { 3, 1 })
   reload({ modified = true })
   eq(child.api.nvim_win_get_cursor(0), { 3, 1 })
-  child.screen_contains("Permmmission")
-  child.screen_misses("Permission")
+  child.screen_contains("alpmmha")
+  child.screen_misses("alpha 05")
   child.type_keys("u")
-  child.screen_contains("Permission")
-  child.screen_misses("Permmmission")
+  child.screen_contains("alpha 05")
+  child.screen_misses("alpmmha")
   child.type_keys("<C-r><C-r>")
-  child.screen_contains("Permmission")
+  child.screen_contains("alpmha")
   child.type_keys("<C-w>p")
   eq(child.api.nvim_win_get_cursor(0), { 5, 4 })
 end
@@ -228,15 +228,15 @@ end
 T["save modified"]["buffer in multiple tabs"] = function()
   setup_license_mod()
   child.cmd("tabnew")
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys("gg02jl")
   eq(child.api.nvim_win_get_cursor(0), { 3, 1 })
   reload({ modified = true })
   assert_license_mod({ 3, 1 })
   child.cmd("tabprev")
   eq(child.api.nvim_win_get_cursor(0), { 5, 4 })
-  child.screen_contains("Permmission")
-  child.screen_misses("Permmmission")
+  child.screen_contains("alpmha")
+  child.screen_misses("alpmmha")
 end
 
 T["save modified"]["unnamed buffer in multiple tabs"] = function()

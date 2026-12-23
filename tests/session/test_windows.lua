@@ -19,15 +19,15 @@ sess = child.mod("session")
 
 T["winfixheight window keeps its height when the layout is scaled"] = function()
   child.o.lines = 20
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.fn.setloclist(0, {}, " ", {
     title = "locl",
-    items = { { filename = "LICENSE", lnum = 1, text = "x" } },
+    items = { { filename = "tests/files/alpha.txt", lnum = 1, text = "x" } },
   })
   child.cmd("lopen")
   child.cmd("wincmd x") -- move the loclist window above its file window
   -- A third window gives nvim a non-fixed window to take space from on resizes
-  child.cmd("botright split .luacheckrc")
+  child.cmd("botright split tests/files/bravo.txt")
   local locwin = child.fn.win_getid(1)
   child.api.nvim_win_set_height(locwin, 5)
   eq(child.fn.getwininfo(locwin)[1].loclist, 1)
@@ -49,11 +49,11 @@ T["winfixheight window keeps its height when the layout is scaled"] = function()
 end
 
 T["tab session saved from another tab restores its layout intact"] = function()
-  child.cmd("edit .luacheckrc") -- lower bufnr than LICENSE
-  child.cmd("split LICENSE") -- top: .luacheckrc, bottom: LICENSE (splitbelow is set)
+  child.cmd("edit tests/files/bravo.txt") -- lower bufnr than alpha.txt
+  child.cmd("split tests/files/alpha.txt") -- top: bravo.txt, bottom: alpha.txt (splitbelow is set)
   sess.save_tab("test_session")
   child.cmd("tabnew")
-  child.cmd("edit README.md")
+  child.cmd("edit tests/files/echo.txt")
   sess.save_all() -- saves the attached tab session while another tab is focused
   child.cmd("tabprev")
   local prenames = {}
@@ -61,7 +61,7 @@ T["tab session saved from another tab restores its layout intact"] = function()
     local bufnr = child.api.nvim_win_get_buf(child.fn.win_getid(i))
     prenames[i] = vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufnr), ":t")
   end
-  eq(prenames, { ".luacheckrc", "LICENSE" })
+  eq(prenames, { "bravo.txt", "alpha.txt" })
   child.restart()
   sess.load("test_session")
   child.wait(function()
@@ -73,7 +73,7 @@ T["tab session saved from another tab restores its layout intact"] = function()
     local bufnr = child.api.nvim_win_get_buf(child.fn.win_getid(i))
     names[i] = vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufnr), ":t")
   end
-  eq(names, { ".luacheckrc", "LICENSE" })
+  eq(names, { "bravo.txt", "alpha.txt" })
 end
 
 return T

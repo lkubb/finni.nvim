@@ -31,7 +31,7 @@ T["get_marks"] = function()
   end
 
   -- Ensure basic functionality
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local expected = { ['"'] = { 1, 0 }, ["["] = { 1, 0 }, ["]"] = { child.fn.line("$"), 0 } }
   eq(get_marks(), expected)
   child.api.nvim_buf_set_mark(0, "m", 3, 5, {})
@@ -40,15 +40,15 @@ T["get_marks"] = function()
 
   -- Ensure inactive buffers work
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("vsplit .luacheckrc")
+  child.cmd("vsplit tests/files/bravo.txt")
   ne(get_marks(), expected)
   eq(get_marks(license_bufnr), expected)
   child.cmd("q")
 
   -- Ensure hidden buffers work
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   eq(get_marks(license_bufnr), expected)
-  child.cmd("bd | tabnew | edit .luacheckrc")
+  child.cmd("bd | tabnew | edit tests/files/bravo.txt")
   eq(get_marks(license_bufnr), expected)
   child.cmd("q")
 
@@ -72,7 +72,7 @@ T["parse_changelist"] = function()
   end
 
   -- Ensure basic functionality
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg0", "4j3limm<Esc>", "j2lap<Esc>", "10jx", "2j" })
   local expected = {
     { 5, 3 },
@@ -87,7 +87,7 @@ T["parse_changelist"] = function()
 
   -- Ensure inactive buffers work
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("vsplit .luacheckrc")
+  child.cmd("vsplit tests/files/bravo.txt")
   eq(parse_changelist(), { {}, 0 })
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
   child.cmd("q")
@@ -95,9 +95,9 @@ T["parse_changelist"] = function()
   -- Ensure hidden buffers work
   -- My comment in the function suggests the following would fail, but
   -- it seems to work. Unsure what prompted it or how to provoke the situation.
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
-  child.cmd("bd | tabnew | edit .luacheckrc")
+  child.cmd("bd | tabnew | edit tests/files/bravo.txt")
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
 
   -- Ensure unrestored buffers are handled properly
@@ -119,12 +119,12 @@ T["get_loaded"] = function()
     end, bufnr)
   end
 
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   -- Live state without special context
   eq(get_loaded(license_bufnr), true)
-  child.cmd("bunload LICENSE")
+  child.cmd("bunload tests/files/alpha.txt")
   eq(get_loaded(license_bufnr), false)
   -- Buffers restored as unloaded and never materialized report their snapshot state
   update_ctx({ initialized = true, snapshot_data = { loaded = true } }, license_bufnr)
@@ -144,9 +144,9 @@ T["get_last_pos"] = function()
     end, bufnr)
   end
 
-  child.cmd("edit LICENSE | normal! 7gg2l")
+  child.cmd("edit tests/files/alpha.txt | normal! 7gg2l")
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   -- Live `"` mark without special context
   eq(get_last_pos(license_bufnr), { 7, 2 })
   -- An owed cursor restoration takes precedence
@@ -165,23 +165,23 @@ end
 T["added"] = MiniTest.new_set()
 
 T["added"]["works with paths"] = function()
-  eq(#child.filter_bufs("LICENSE"), 0)
-  buf.added("LICENSE")
-  eq(#child.filter_bufs("LICENSE"), 1)
+  eq(#child.filter_bufs("alpha.txt"), 0)
+  buf.added("tests/files/alpha.txt")
+  eq(#child.filter_bufs("alpha.txt"), 1)
 end
 
 T["added"]["works with paths + uuid"] = function()
-  local bufnr = buf.added("LICENSE", "foo-bar-baz").bufnr
+  local bufnr = buf.added("tests/files/alpha.txt", "foo-bar-baz").bufnr
   none(child.filter_log({ level = "warn" }))
-  local info = child.filter_bufs("LICENSE")[1]
+  local info = child.filter_bufs("alpha.txt")[1]
   eq(info.bufnr, bufnr)
   eq(info.uuid, "foo-bar-baz")
 end
 
 T["added"]["refuses uuid mismatch (paths)"] = function()
-  buf.added("LICENSE")
+  buf.added("tests/files/alpha.txt")
   ex.err(function()
-    buf.added("LICENSE", "foo-bar-baz")
+    buf.added("tests/files/alpha.txt", "foo-bar-baz")
   end, "UUID collision")
   some(child.filter_log({ level = "error" }))
 end
@@ -277,9 +277,9 @@ local function run_saves_modified_buffers(content_ptrn)
 end
 
 T["save_modified"]["saves modified named buffers"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg", "0", "4j", "3l", "i", "mm", "<Esc>", "x" })
-  run_saves_modified_buffers("Permmission")
+  run_saves_modified_buffers("alpmha")
 end
 
 T["save_modified"]["saves modified unnamed buffers"] = function()
@@ -299,7 +299,7 @@ local function run_skips_pending_buffers()
 end
 
 T["save_modified"]["skips named buffers pending restoration"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   run_skips_pending_buffers()
 end
 
@@ -309,7 +309,7 @@ T["save_modified"]["skips unnamed buffers pending restoration"] = function()
 end
 
 T["save_modified"]["skips unrestored buffers"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   update_ctx({ unrestored_modifications = true })
   local tmpdir = child.fn.tempname()
   local res = save_modified(tmpdir)
@@ -321,7 +321,7 @@ T["save_modified"]["skips unrestored buffers"] = function()
 end
 
 T["clean_modified"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg", "0", "4j", "3l", "i", "mm", "<Esc>", "x" })
   local tmpdir = child.fn.tempname()
   local res = save_modified(tmpdir)
@@ -355,7 +355,7 @@ local function get_snapshot_data()
   local snapshot = {
     buffers = {
       {
-        name = vim.fs.joinpath(cwd, "LICENSE"),
+        name = vim.fs.joinpath(cwd, "tests/files/alpha.txt"),
         loaded = true,
         options = {},
         last_pos = { 1, 0 },
@@ -382,7 +382,7 @@ local function get_snapshot_data()
         wins = {
           "leaf",
           {
-            bufname = vim.fs.joinpath(cwd, "LICENSE"),
+            bufname = vim.fs.joinpath(cwd, "tests/files/alpha.txt"),
             bufuuid = "foo-bar-baz",
             current = true,
             cursor = { 1, 0 },

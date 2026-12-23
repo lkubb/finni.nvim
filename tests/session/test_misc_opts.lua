@@ -31,33 +31,37 @@ local function reload(opts, load_opts, tab)
 end
 
 T["buf_filter"] = function()
-  child.cmd("edit LICENSE | edit .stylua.toml | edit .gitignore")
+  child.cmd(
+    "edit tests/files/alpha.txt | edit tests/files/charlie.txt | edit tests/files/delta.txt"
+  )
   reload({
     buf_filter = function(bufnr, _opts)
-      return vim.bo[bufnr].ft ~= "toml"
+      return not vim.api.nvim_buf_get_name(bufnr):find("charlie")
     end,
   })
   local bufs = child.api.nvim_list_bufs()
   eq(#bufs, 2)
-  local expected = { "LICENSE", ".gitignore" }
+  local expected = { "alpha.txt", "delta.txt" }
   for _, bufnr in ipairs(bufs) do
     contains(expected, vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufnr), ":t"))
   end
 end
 
 T["tab_buf_filter"] = function()
-  child.cmd("edit LICENSE | edit .stylua.toml | edit .gitignore")
+  child.cmd(
+    "edit tests/files/alpha.txt | edit tests/files/charlie.txt | edit tests/files/delta.txt"
+  )
   reload({
     buf_filter = function(bufnr, _opts)
-      return vim.bo[bufnr].ft ~= "toml"
+      return not vim.api.nvim_buf_get_name(bufnr):find("charlie")
     end,
     tab_buf_filter = function(_tabpage, bufnr, _opts)
-      return vim.bo[bufnr].ft ~= "text"
+      return not vim.api.nvim_buf_get_name(bufnr):find("alpha")
     end,
   }, { reset = true }, true)
   local bufs = child.api.nvim_list_bufs()
   eq(#bufs, 1)
-  eq(vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufs[1]), ":t"), ".gitignore")
+  eq(vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufs[1]), ":t"), "delta.txt")
 end
 
 T["on_attach is called"] = function()
@@ -83,18 +87,18 @@ T["on_detach is called"] = function()
 end
 
 T["on_detach can modify opts"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   reload(nil, {
     attach = true,
     on_detach = function()
       return { save = false }
     end,
   })
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   sess.detach(nil, nil, { save = true })
   child.restart()
   sess.load("test_session")
-  match(child.api.nvim_buf_get_name(0), "LICENSE$")
+  match(child.api.nvim_buf_get_name(0), "alpha.txt$")
 end
 
 return T

@@ -16,12 +16,12 @@ local snapshot = child.mod("core.snapshot")
 
 T["Basic snapshot works"] = function()
   -- Setup state
-  child.cmd("edit .gitignore | balt README.md | call bufadd('not_listed')")
+  child.cmd("edit tests/files/delta.txt | balt tests/files/echo.txt | call bufadd('not_listed')")
   child.type_keys("2j4l")
 
   local ss = child.get_snapshot()
-  local buf = ss:buf("gitignore")
-  local balt = ss:buf("README")
+  local buf = ss:buf("delta")
+  local balt = ss:buf("echo")
   local tab = ss:tab()
   local win = ss:win()
 
@@ -53,7 +53,7 @@ T["Basic snapshot works"] = function()
   ok(tab.current, win.current)
   eq(buf.last_pos, { 1, 0 }) -- only updated when buffer leaves window
   eq(win.cursor, { 3, 4 })
-  match(win.bufname, "%.gitignore$")
+  match(win.bufname, "delta%.txt$")
   eq(win.bufuuid, buf.uuid)
 
   -- Restore in same instance with reset and ensure we reproduce the same snapshot
@@ -93,7 +93,7 @@ T["Restore survives buffers with unparsable modelines"] = function()
   -- A single broken buffer must not abort the whole restoration.
   local tmp = vim.fn.tempname() .. ".jinja"
   vim.fn.writefile({ "some content" }, tmp)
-  child.cmd("edit " .. vim.fn.fnameescape(tmp) .. " | split .gitignore")
+  child.cmd("edit " .. vim.fn.fnameescape(tmp) .. " | split tests/files/delta.txt")
   local ss = child.get_snapshot()
   eq(#ss:wins(), 2)
 
@@ -105,7 +105,7 @@ T["Restore survives buffers with unparsable modelines"] = function()
   local restored = child.get_snapshot()
   eq(#restored:wins(), 2)
   restored:buf("%.jinja$")
-  restored:buf("gitignore")
+  restored:buf("delta")
 end
 
 --- Create files for and setup a child state with one visible and one hidden (listed, loaded) buffer.

@@ -31,7 +31,7 @@ local function reload(opts, load_opts, tab)
 end
 
 T["changelist"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg0", "4j3limm<Esc>", "j2lap<Esc>", "10jx", "2j" })
   reload({ changelist = true })
   none(child.filter_log({ level = "warn" }))
@@ -75,7 +75,7 @@ T["restored entries are not stamped in the future"] = function()
   -- Changelist entries are replayed via shada with synthetic ascending timestamps.
   -- None of them may lie in the future, otherwise nvim's shada merging ranks
   -- genuinely newer changes (made right after the restore) as older.
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.type_keys({ "gg0", "4j3limm<Esc>", "j2lap<Esc>", "3jx", "3jx", "3jx", "2j" })
   sess.save("test_session", { changelist = true })
   child.restart()
@@ -97,7 +97,7 @@ T["restored entries are not stamped in the future"] = function()
     end
   end)
   sess.load("test_session")
-  child.cmd("edit LICENSE") -- entering completes the restoration, replaying the changelist
+  child.cmd("edit tests/files/alpha.txt") -- entering completes the restoration, replaying the changelist
   local now = child.lua_func(function()
     return os.time()
   end)

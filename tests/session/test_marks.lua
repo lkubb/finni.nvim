@@ -31,38 +31,38 @@ local function reload(opts, load_opts, tab)
 end
 
 T["local_marks"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "m", 1, 2, {})
   child.api.nvim_buf_set_mark(0, "x", 4, 3, {})
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   child.api.nvim_buf_set_mark(0, "m", 3, 1, {})
   child.api.nvim_buf_set_mark(0, "x", 5, 3, {})
 
   -- Ensure local marks are persisted
   reload({ local_marks = true })
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   none(child.filter_log({ level = "warn" }))
   eq(child.api.nvim_buf_get_mark(0, "m"), { 1, 2 })
   eq(child.api.nvim_buf_get_mark(0, "x"), { 4, 3 })
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   none(child.filter_log({ level = "warn" }))
   eq(child.api.nvim_buf_get_mark(0, "m"), { 3, 1 })
   eq(child.api.nvim_buf_get_mark(0, "x"), { 5, 3 })
 
   -- Ensure local marks are cleared/overridden
   child.restart()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "m", 2, 2, {})
   child.api.nvim_buf_set_mark(0, "y", 3, 2, {})
   sess.load("test_session")
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   none(child.filter_log({ level = "warn" }))
   eq(child.api.nvim_buf_get_mark(0, "m"), { 1, 2 })
   eq(child.api.nvim_buf_get_mark(0, "y"), { 0, 0 })
 end
 
 T["global_marks restore does not wipe numbered marks"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "M", 4, 2, {})
   sess.save("test_session", { global_marks = true })
   -- Numbered marks are nvim's own exit-position history ('0 = position at last
@@ -72,7 +72,7 @@ T["global_marks restore does not wipe numbered marks"] = function()
   -- file-based and thus unaffected by the buffer wipe of the reset load.
   child.lua_func(function()
     local shada = require("finni.util.shada").new()
-    shada:add_gmark("5", vim.fn.fnamemodify(".luacheckrc", ":p"), 6, 1)
+    shada:add_gmark("5", vim.fn.fnamemodify("tests/files/bravo.txt", ":p"), 6, 1)
     shada:read()
   end)
   local mark = child.api.nvim_get_mark("5", {})
@@ -84,7 +84,7 @@ end
 
 T["global_marks enabled via config are persisted"] = function()
   child.with({ config = { session = { global_marks = true } } }, function(chld)
-    chld.cmd("edit LICENSE")
+    chld.cmd("edit tests/files/alpha.txt")
     chld.api.nvim_buf_set_mark(0, "M", 4, 2, {})
     chld.lua_func(function()
       require("finni.session").save("test_session", { notify = false })
@@ -102,7 +102,7 @@ T["global_marks enabled via config are persisted"] = function()
 end
 
 T["global_marks 'auto' does not force-enable"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "M", 4, 2, {})
   -- "auto" means "defer to the config", whose default leaves global marks disabled
   reload({ global_marks = "auto" })
@@ -110,7 +110,7 @@ T["global_marks 'auto' does not force-enable"] = function()
 end
 
 T["global_marks"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "M", 1, 2, {})
   child.api.nvim_buf_set_mark(0, "X", 4, 3, {})
 
@@ -118,15 +118,15 @@ T["global_marks"] = function()
   reload({ global_marks = true })
   none(child.filter_log({ level = "warn" }))
   local mark = child.api.nvim_get_mark("M", {})
-  eq(vim.fn.fnamemodify(mark[4], ":t"), "LICENSE")
+  eq(vim.fn.fnamemodify(mark[4], ":t"), "alpha.txt")
   eq({ mark[1], mark[2] }, { 1, 2 })
   mark = child.api.nvim_get_mark("X", {})
-  eq(vim.fn.fnamemodify(mark[4], ":t"), "LICENSE")
+  eq(vim.fn.fnamemodify(mark[4], ":t"), "alpha.txt")
   eq({ mark[1], mark[2] }, { 4, 3 })
 
   -- Ensure global marks are cleared/overridden
   child.restart()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "M", 2, 2, {})
   child.api.nvim_buf_set_mark(0, "Y", 3, 2, {})
   vim.uv.sleep(1000) -- need to wait after setting the above marks, otherwise M is reset for some reason
@@ -134,7 +134,7 @@ T["global_marks"] = function()
   none(child.filter_log({ level = "warn" }))
   mark = child.api.nvim_get_mark("M", {})
   eq({ mark[1], mark[2] }, { 1, 2 })
-  eq(vim.fn.fnamemodify(mark[4], ":t"), "LICENSE")
+  eq(vim.fn.fnamemodify(mark[4], ":t"), "alpha.txt")
   eq(child.api.nvim_get_mark("Y", {}), { 0, 0, 0, "" })
 end
 

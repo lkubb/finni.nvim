@@ -17,7 +17,7 @@ local T, child = helpers.new_test({ config = { extensions = { dap = {} } } }, {
 sess = child.mod("session")
 
 T["breakpoints roundtrip"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.lua_func(function()
     vim.api.nvim_win_set_cursor(0, { 3, 0 })
     require("dap").set_breakpoint()
@@ -34,11 +34,11 @@ T["breakpoints roundtrip"] = function()
     end
     return out
   end)
-  eq(bps, { LICENSE = { 3 } })
+  eq(bps, { ["alpha.txt"] = { 3 } })
 end
 
 T["on_post_load restores the window when restoring a breakpoint fails"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local res = child.lua_func(function()
     local orig_buf = vim.api.nvim_get_current_buf()
     ---@diagnostic disable-next-line: duplicate-set-field
@@ -48,7 +48,7 @@ T["on_post_load restores the window when restoring a breakpoint fails"] = functi
     local ok = pcall(require("finni.extensions.dap").on_post_load, {
       breakpoints = {
         ---@diagnostic disable-next-line: missing-fields
-        { filename = vim.fn.fnamemodify(".luacheckrc", ":p"), line = 1 } --[[@as finni.extensions.dap.Breakpoint]],
+        { filename = vim.fn.fnamemodify("tests/files/bravo.txt", ":p"), line = 1 } --[[@as finni.extensions.dap.Breakpoint]],
       },
     })
     return { ok = ok, cur = vim.api.nvim_get_current_buf(), orig = orig_buf }

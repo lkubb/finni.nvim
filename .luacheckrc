@@ -1,3 +1,6 @@
+-- Neovim embeds LuaJIT (the default `max` would miss its globals
+-- and accept ones from Lua 5.2+)
+std = "luajit"
 max_comment_line_length = false
 codes = true
 
@@ -16,7 +19,3 @@ ignore = {
 read_globals = {
   "vim",
 }
-
--- Neovim embeds LuaJIT (the default `max` would miss its globals
--- and accept ones from Lua 5.2+)
-std = "luajit"

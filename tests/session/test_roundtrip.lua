@@ -159,10 +159,10 @@ T["Round-trip save stability"]["manual session"] = function()
   sess.delete("roundtrip", { silence_errors = true })
 
   build_state(child, {
-    visible = "README.md",
-    marks = "LICENSE",
-    modified = ".luacheckrc",
-    unloaded = "doc/finni.txt",
+    visible = "tests/files/echo.txt",
+    marks = "tests/files/alpha.txt",
+    modified = "tests/files/bravo.txt",
+    unloaded = "tests/files/foxtrot.txt",
   })
   sess.save("roundtrip", SAVE_OPTS)
   none(child.filter_log({ level = "error" }))
@@ -220,7 +220,7 @@ T["Round-trip save stability"]["autosession"] = function()
   -- First instance: no session exists yet, a fresh autosession is attached at startup
   child.with(ovrr, function(chld)
     build_state(chld, {
-      visible = "README.md",
+      visible = "tests/files/echo.txt",
       marks = "marks.txt",
       modified = "mod.txt",
       unloaded = "unloaded.txt",

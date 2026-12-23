@@ -90,7 +90,7 @@ T["quickfix lists are restored"] = function()
 end
 
 T["file-less quickfix items don't get a filename"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.fn.setqflist({}, " ", {
     title = "mixed",
     items = {
@@ -108,7 +108,7 @@ T["file-less quickfix items don't get a filename"] = function()
 end
 
 T["file-less loclist items don't get a filename"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.fn.setloclist(0, {}, " ", {
     title = "mixed",
     items = {
@@ -147,7 +147,7 @@ T["quickfix window is restored in other tab"] = function()
   end)
   child.cmd("copen")
   child.cmd("tabnew")
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   sess.save("quickfix")
   child.restart()
   sess.load("quickfix")

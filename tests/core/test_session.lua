@@ -143,7 +143,7 @@ T["detach"]["autosaves each session per its own autosave_enabled"] = function()
   -- Fresh sessions with differing autosave settings; the global one (detached
   -- first) must not decide the saving behavior of the others
   session.detach()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local global_file = new_sess("global_nosave", { autosave_enabled = false })
   local tab_file = new_sess("tab_save", { autosave_enabled = true }, 2)
   local tab_other_file = new_sess("tab_nosave", { autosave_enabled = false }, 3)
@@ -252,7 +252,7 @@ T["detach is re-entrancy-safe on TabClosedPre"] = function()
   if child.fn.has("nvim-0.12") ~= 1 then
     MiniTest.skip("TabClosedPre requires nvim 0.12")
   end
-  child.cmd("edit LICENSE | tabnew")
+  child.cmd("edit tests/files/alpha.txt | tabnew")
   new_sess("tab", { autosave_enabled = true }, 2)
   child.lua_func(function()
     require("finni.core.session").get_named("tab"):add_hook("detach", function()
@@ -271,7 +271,7 @@ T["detach is re-entrancy-safe on TabClosedPre"] = function()
 end
 
 T["detach with reset works on the last tabpage"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local session_file = new_sess("solo", { autosave_enabled = true }, 1)
   child.lua_func(function()
     require("finni.core.session").get_named("solo"):add_hook("detach", function()
@@ -291,7 +291,7 @@ T["detach with reset works on the last tabpage"] = function()
 end
 
 T["detach reasons are informational and do not control saving"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   for _, reason in ipairs({ "save", "delete" }) do
     local session_file = new_sess("reasoned_" .. reason, { autosave_enabled = true })
     child.lua_func(function(name, r) ---@diagnostic disable-line: redefined-local
@@ -316,7 +316,7 @@ T["detach on an idle session is a no-op"] = function()
 end
 
 T["pruning stale tab sessions detaches without crashing"] = function()
-  child.cmd("edit LICENSE | tabnew")
+  child.cmd("edit tests/files/alpha.txt | tabnew")
   local session_file = new_sess("stale", { autosave_enabled = true }, 2)
   child.lua_func(function()
     require("finni.core.session").get_named("stale"):add_hook("detach", function(_, reason)
@@ -336,7 +336,7 @@ end
 T["attach displaces colliding sessions safely"] = MiniTest.new_set()
 
 T["attach displaces colliding sessions safely"]["same name"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local first_file = new_sess("clash", { autosave_enabled = true })
   child.lua_func(function()
     require("finni.core.session").get_named("clash"):add_hook("detach", function(_, reason)
@@ -353,7 +353,7 @@ T["attach displaces colliding sessions safely"]["same name"] = function()
 end
 
 T["attach displaces colliding sessions safely"]["same tab"] = function()
-  child.cmd("edit LICENSE | tabnew")
+  child.cmd("edit tests/files/alpha.txt | tabnew")
   local first_file = new_sess("tab_a", { autosave_enabled = true }, 2)
   new_sess("tab_b", {}, 2)
   some(child.filter_log({ level = "warn", pattern = "displaces" }))
@@ -534,7 +534,7 @@ T["Session:add_hook"] = function()
 end
 
 T["Session:detach tolerates hooks returning non-table values"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   local session_file = new_sess("testsession", { autosave_enabled = true })
   local detached = child.lua_func(function()
     local core = require("finni.core.session")

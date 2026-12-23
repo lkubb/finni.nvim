@@ -19,29 +19,29 @@ local T, child = helpers.new_test(nil, {
 sess = child.mod("session")
 
 T["autosave_enabled saves when detaching"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   sess.save("test_session", { attach = true, autosave_enabled = true })
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   sess.detach()
   child.restart()
   sess.load("test_session")
-  match(child.api.nvim_buf_get_name(0), ".luacheckrc$")
+  match(child.api.nvim_buf_get_name(0), "bravo.txt$")
 end
 
 T["autosave_enabled saves when force-quitting"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   sess.save("test_session", { attach = true, autosave_enabled = true, modified = true })
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   child.type_keys("ihello world<Esc>")
   pcall(child.cmd, "qa!")
   child.restart()
   sess.load("test_session")
-  match(child.api.nvim_buf_get_name(0), ".luacheckrc$")
+  match(child.api.nvim_buf_get_name(0), "bravo.txt$")
   match(child.get_buftext(), "hello world")
 end
 
 T["save passes snapshot content options to the session"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   sess.save(
     "test_session",
     { attach = true, local_marks = true, jumps = true, changelist = true, search_history = true }
@@ -56,7 +56,7 @@ T["save passes snapshot content options to the session"] = function()
 end
 
 T["autosave preserves snapshot content options"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.api.nvim_buf_set_mark(0, "m", 3, 2, {})
   sess.save(
     "test_session",
@@ -64,16 +64,16 @@ T["autosave preserves snapshot content options"] = function()
   )
   -- The detach autosave must honor the content options passed when attaching,
   -- otherwise it overwrites the session file without e.g. the saved marks
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   sess.detach()
   child.restart()
   sess.load("test_session")
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   eq(child.api.nvim_buf_get_mark(0, "m"), { 3, 2 })
 end
 
 T["unchanged state skips snapshot and shada writes"] = function()
-  child.cmd("edit LICENSE")
+  child.cmd("edit tests/files/alpha.txt")
   child.lua_func(function()
     local util = require("finni.util")
     local orig = util.path.write_atomic
@@ -111,7 +111,7 @@ T["unchanged state skips snapshot and shada writes"] = function()
   eq(child.g._snapshot_writes, 1)
   eq(get_shada_mtime(), shada_mtime)
   -- Changed state is written again
-  child.cmd("edit .luacheckrc")
+  child.cmd("edit tests/files/bravo.txt")
   child.fn.histadd(":", "echo 'something new'")
   sess.save("test_session", { attach = true, command_history = true })
   eq(child.g._snapshot_writes, 2)
@@ -121,15 +121,15 @@ end
 -- Test for :qa with modifications, not yet implemented in finni
 
 -- T["autosave_enabled allows to leave with modifications without bang"] = function()
---   child.cmd("edit LICENSE")
+--   child.cmd("edit tests/files/alpha.txt")
 --   sess.save("test_session", { attach = true, autosave_enabled = true, modified = true })
---   child.cmd("edit .luacheckrc")
+--   child.cmd("edit tests/files/bravo.txt")
 --   child.type_keys("ihello world<Esc>")
 --   local _, msg = pcall(child.cmd, "qa")
 --   match(msg or "", "Invalid channel") -- ensure child has quit
 --   child.restart()
 --   sess.load("test_session")
---   match(child.api.nvim_buf_get_name(0), ".luacheckrc$")
+--   match(child.api.nvim_buf_get_name(0), "bravo.txt$")
 --   match(child.get_buftext(), "hello world")
 -- end
 
