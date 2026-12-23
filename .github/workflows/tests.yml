@@ -68,6 +68,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run check
+        env:
+          # the typecheck task installs its pinned nvim on demand; without a
+          # token, the GitHub API calls are rate-limited on shared runners
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mise run typecheck
 
@@ -86,7 +90,7 @@ jobs:
           - nvim_version: 0.13.0
           - nvim_version: nightly
 
-    name: Run tests
+    name: Run tests (${{ matrix.nvim_version }})
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -111,6 +115,9 @@ jobs:
         env:
           NVIM_ENV_NAME: ${{ matrix.nvim_env_name || 'MISE_NEOVIM_VERSION' }}
           NVIM_VERSION: ${{ matrix.nvim_version }}
+          # without a token, the GitHub API calls made when installing nvim
+          # are rate-limited on shared runners
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           export "$NVIM_ENV_NAME=$NVIM_VERSION"
           # Install the env-activated neovim (the mise-action install step

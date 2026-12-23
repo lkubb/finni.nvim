@@ -22,18 +22,24 @@ end
 if #vim.api.nvim_list_uis() == 0 then
   -- Add 'mini.nvim' to 'runtimepath' to be able to use 'mini.test'
   -- Assumed that 'mini.nvim' is stored in 'deps/mini.nvim'
+  local deps = {
+    "fzf-lua",
+    "mini.nvim",
+    "neogit",
+    "nvim-dap",
+    "plenary.nvim",
+    "snacks.nvim",
+    "telescope.nvim",
+    "oil.nvim",
+  }
+  -- gitsigns HEAD requires nvim 0.12 (and hard-breaks on 0.10 via the
+  -- 0.11+ vim.validate signature). Users on old nvim pair finni with
+  -- older gitsigns releases, which tracking HEAD cannot represent.
+  if vim.fn.has("nvim-0.11") == 1 then
+    deps[#deps + 1] = "gitsigns.nvim"
+  end
   vim
-    .iter({
-      "fzf-lua",
-      "gitsigns.nvim",
-      "mini.nvim",
-      "neogit",
-      "nvim-dap",
-      "plenary.nvim",
-      "snacks.nvim",
-      "telescope.nvim",
-      "oil.nvim",
-    })
+    .iter(deps) ---@diagnostic disable-line: redundant-parameter
     :each(function(dep)
       vim.opt.rtp:append(vim.fs.joinpath(vim.g.finni_root, "deps", dep))
     end)

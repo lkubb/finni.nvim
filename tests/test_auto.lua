@@ -14,10 +14,13 @@ local session_data, project_dir, project_name = fixtures.autosession("basic")
 local T ---@type table
 local child ---@type finni.tests.Child
 
+-- gitsigns HEAD is not loaded on nvim <0.11 (see scripts/minimal_init.lua)
+local has_gitsigns = vim.fn.has("nvim-0.11") == 1
+
 T, child = helpers.new_test({
-  setup_plugins = {
+  setup_plugins = has_gitsigns and {
     gitsigns = {},
-  },
+  } or {},
   job_opts = {
     cwd = project_dir,
   },
@@ -63,6 +66,9 @@ T["Autosession bootstrap works when the plugin is sourced after startup"] = func
 end
 
 T["Autosession monitoring git branch works"] = function()
+  if not has_gitsigns then
+    MiniTest.skip("Branch monitoring requires gitsigns, whose HEAD requires nvim 0.11+")
+  end
   auto.start()
   child.screen_contains("Lorem ipsum")
   vim.uv.sleep(1000) -- need to wait for gitsigns to synchronize
@@ -159,6 +165,9 @@ T["start() in a subdirectory without a session attaches once"] = function()
 end
 
 T["rapid consecutive loads register a single gitsigns watcher"] = function()
+  if not has_gitsigns then
+    MiniTest.skip("Requires gitsigns, whose HEAD requires nvim 0.11+")
+  end
   -- The watcher registration is deferred by 500ms; a quick second load
   -- must invalidate the first (stale) registration closure.
   auto.load()
