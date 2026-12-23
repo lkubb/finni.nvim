@@ -161,7 +161,7 @@ T["Round-trip save stability"]["manual session"] = function()
   build_state(child, {
     visible = "README.md",
     marks = "LICENSE",
-    modified = "Makefile",
+    modified = ".luacheckrc",
     unloaded = "doc/finni.txt",
   })
   sess.save("roundtrip", SAVE_OPTS)

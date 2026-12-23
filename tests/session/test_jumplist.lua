@@ -148,7 +148,7 @@ T["save jumplist"]["multi file"] = function()
   child.cmd("keepjumps edit .gitignore")
   child.type_keys("999k02j3l")
   addjump("ggj")
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   child.type_keys("3<C-o>") -- cause current jumplist entry to be non-final and to be in a different file than displayed
   child.cmd("keepjumps edit .stylua.toml") -- make the displayed buffer a different one than the one the current jumplist entry points to
   child.type_keys("999k03j") -- reset cursor position without causing another jumplist entry
@@ -157,7 +157,7 @@ T["save jumplist"]["multi file"] = function()
   expected = vim.list_extend(expected, {
     { ".gitignore", 3 },
     { ".gitignore", 2 },
-    { "Makefile", 1 },
+    { ".luacheckrc", 1 },
   })
 
   reload({ jumps = true })
@@ -191,22 +191,22 @@ T["save jumplist"]["multi file"] = function()
   eq(pos, 3)
 
   -- Now do the same, but with the currently displayed buffer being the target of the last jumplist entry
-  child.cmd("keepjumps edit Makefile")
+  child.cmd("keepjumps edit .luacheckrc")
   balt = child.fn.expand("#")
   reload({ jumps = true })
   eq(child.api.nvim_win_get_cursor(0), { 1, 0 })
-  eq(vim.fn.fnamemodify(child.fn.expand("%"), ":t"), "Makefile")
+  eq(vim.fn.fnamemodify(child.fn.expand("%"), ":t"), ".luacheckrc")
   eq(vim.fn.fnamemodify(child.fn.expand("#"), ":t"), balt)
   jumps, pos = getjumps()
   eq(jumps, expected)
   eq(pos, 3)
 
   -- Check that we can change the cursor pos in displayed buffer from last jumplist entry
-  child.cmd("keepjumps edit Makefile")
+  child.cmd("keepjumps edit .luacheckrc")
   child.type_keys("5j2l")
   reload({ jumps = true })
   eq(child.api.nvim_win_get_cursor(0), { 6, 2 })
-  eq(vim.fn.fnamemodify(child.fn.expand("%"), ":t"), "Makefile")
+  eq(vim.fn.fnamemodify(child.fn.expand("%"), ":t"), ".luacheckrc")
   eq(vim.fn.fnamemodify(child.fn.expand("#"), ":t"), balt)
   jumps, pos = getjumps()
   eq(jumps, expected)

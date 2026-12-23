@@ -1,0 +1,48 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+# Priorities: fixers (5) run first, then formatters (10), then linters
+# (20), which thus see the formatted output. Hooks sharing a priority run
+# concurrently, so hooks in the same tier must not modify the same files:
+# the end-of-file-fixer gets its own tier, and Lua files in lua/tests are
+# excluded from the generic fixers since StyLua enforces the same
+# properties for them.
+
+[[repos]]
+repo = "builtin"
+hooks = [
+    { id = "end-of-file-fixer", priority = 5, groups = ["fixers"], exclude = '^(lua|tests)/.*\.lua$' },
+    { id = "trailing-whitespace", priority = 10, groups = ["formatters"], exclude = '^(lua|tests)/.*\.lua$' },
+    { id = "mixed-line-ending", args = ["--fix=lf"], priority = 10, groups = ["formatters"], exclude = '^(lua|tests)/.*\.lua$' },
+    { id = "check-merge-conflict", priority = 20, groups = ["linters"] },
+    { id = "check-added-large-files", priority = 20, groups = ["linters"] },
+    { id = "check-yaml", priority = 20, groups = ["linters"] },
+    { id = "check-json", priority = 20, groups = ["linters"] },
+]
+
+# The following tools are provided via mise (see mise.toml)
+[[repos]]
+repo = "local"
+hooks = [
+    { id = "stylua", name = "stylua", entry = "stylua", language = "system", files = '^(lua|tests)/.*\.lua$', priority = 10, groups = ["formatters"] },
+    { id = "shellcheck", name = "shellcheck", entry = "shellcheck", language = "system", files = '\.sh$', priority = 20, groups = ["linters"] },
+    { id = "zizmor", name = "zizmor", entry = "zizmor --no-progress --persona pedantic", language = "system", files = '^\.github/workflows/.*\.ya?ml$', priority = 20, groups = ["linters"] },
+]
+
+[[repos]]
+repo = "https://github.com/lunarmodules/luacheck"
+rev = "cc089e3f65acdd1ef8716cc73a3eca24a6b845e4"  # v1.2.0
+hooks = [
+    { id = "luacheck", args = ["--formatter", "plain"], files = '^(lua|tests)/.*\.lua$', priority = 20, groups = ["linters"] },
+]
+
+[[repos]]
+# Maintained fork of rhysd/actionlint. Uses the native shellcheck binary
+# provided via mise for `run:` scripts (found in PATH automatically).
+repo = "https://github.com/kjanat/actionlint"
+rev = "220b76cfa568e00ed8b3c476898f849a722b88e2"  # v1.17.1
+hooks = [
+    # `if: 'false'` is used intentionally to disable WIP jobs
+    { id = "actionlint", args = ["-ignore", 'constant expression "false" in condition'], priority = 20, groups = ["linters"] },
+]

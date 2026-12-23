@@ -2,6 +2,7 @@ __pycache__
 .direnv/
 .test/
 venv/
+.venv/
 doc/tags
 scripts/nvim_doc_tools
 scripts/nvim-typecheck-action

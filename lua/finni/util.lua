@@ -209,6 +209,7 @@ end
 ---   Note: Also Influenced by user config, this just forces a notification regardless.
 
 ---@alias TryLog.Format [string, any...] A format string and variable arguments to pass to the formatter. The format string should include a final extra `%s` for the error message.
+
 ---@alias TryLog TryLog.Format & TryLog.Params The config table passed to `try_log*` functions. List of formatter args, optional key/value config.
 
 ---TODO: Once emmylua supports generic classes with variadics, refactor this into a try class, somewhat like this:

@@ -59,7 +59,9 @@
 --- They are separate from extensions (completely) or `User` autocmds (relatively).
 --- This is a list of event identifiers that can be subscribed to.
 ---@alias ext.Hook.Save "pre_save"|"post_save"
+
 ---@alias ext.Hook.Load "pre_load"|"post_load"
+
 ---@alias ext.Hook ext.Hook.Save | ext.Hook.Load
 
 --- All save/load hooks receive these known options (the presence of `dir` depends on the manual `finni.session` interface though).

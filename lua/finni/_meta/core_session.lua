@@ -89,11 +89,11 @@
 
 --- Attach hooks can inspect the session.
 --- Modifying it in-place should work, but it's not officially supported.
----@alias Session.AttachHook fun(session: IdleSession)
+---@alias Session.AttachHook fun(session: IdleSession<Session.Target>)
 
 --- Detach hooks can modify detach opts in place or return new ones.
 --- They can inspect the session. Modifying it in-place should work, but it's not officially supported.
----@alias Session.DetachHook fun(session: ActiveSession, reason: Session.DetachReasonBuiltin|string, opts: Session.DetachOpts & PassthroughOpts): (Session.DetachOpts & PassthroughOpts)?
+---@alias Session.DetachHook fun(session: ActiveSession<Session.Target>, reason: Session.DetachReasonBuiltin|string, opts: Session.DetachOpts & PassthroughOpts): ((Session.DetachOpts & PassthroughOpts)?)
 
 --- Represents the complete internal state of a session
 ---@class ActiveSessionInfo: Session.Config
@@ -263,7 +263,7 @@ function IdleSession:detach(reason, opts) end
 
 --- Save this session following its configured configuration.
 --- Note: Any save configuration must be applied via `Session.update(opts)` before
---- callig this method since all session-specific options that might be contained
+--- calling this method since all session-specific options that might be contained
 --- in `opts` are overridden with ones configured for the session.
 ---@param opts? finni.SideEffects.Notify & Session.KnownHookOpts & PassthroughOpts #
 --- Success notification setting plus options that need to be passed through to pre_save/post_save hooks.

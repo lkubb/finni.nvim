@@ -40,7 +40,7 @@ T["deleting a session named __state leaves shared data intact"] = function()
   local marker = vim.fs.joinpath(context_dir, "shared_marker")
   write_marker(marker, "precious shared data")
   -- A session named like the (former) shared dir, with state on disk
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   child.type_keys({ "i", "unsaved<Esc>" })
   sess.save("__state", { attach = false, notify = false, modified = true })
   sess.delete("__state", { notify = false })

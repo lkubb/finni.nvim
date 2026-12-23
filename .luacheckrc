@@ -16,3 +16,7 @@ ignore = {
 read_globals = {
   "vim",
 }
+
+-- Neovim embeds LuaJIT (the default `max` would miss its globals
+-- and accept ones from Lua 5.2+)
+std = "luajit"

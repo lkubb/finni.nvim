@@ -48,7 +48,7 @@ T["on_post_load restores the window when restoring a breakpoint fails"] = functi
     local ok = pcall(require("finni.extensions.dap").on_post_load, {
       breakpoints = {
         ---@diagnostic disable-next-line: missing-fields
-        { filename = vim.fn.fnamemodify("Makefile", ":p"), line = 1 } --[[@as finni.extensions.dap.Breakpoint]],
+        { filename = vim.fn.fnamemodify(".luacheckrc", ":p"), line = 1 } --[[@as finni.extensions.dap.Breakpoint]],
       },
     })
     return { ok = ok, cur = vim.api.nvim_get_current_buf(), orig = orig_buf }

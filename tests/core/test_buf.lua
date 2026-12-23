@@ -40,15 +40,15 @@ T["get_marks"] = function()
 
   -- Ensure inactive buffers work
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("vsplit Makefile")
+  child.cmd("vsplit .luacheckrc")
   ne(get_marks(), expected)
   eq(get_marks(license_bufnr), expected)
   child.cmd("q")
 
   -- Ensure hidden buffers work
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   eq(get_marks(license_bufnr), expected)
-  child.cmd("bd | tabnew | edit Makefile")
+  child.cmd("bd | tabnew | edit .luacheckrc")
   eq(get_marks(license_bufnr), expected)
   child.cmd("q")
 
@@ -87,7 +87,7 @@ T["parse_changelist"] = function()
 
   -- Ensure inactive buffers work
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("vsplit Makefile")
+  child.cmd("vsplit .luacheckrc")
   eq(parse_changelist(), { {}, 0 })
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
   child.cmd("q")
@@ -95,9 +95,9 @@ T["parse_changelist"] = function()
   -- Ensure hidden buffers work
   -- My comment in the function suggests the following would fail, but
   -- it seems to work. Unsure what prompted it or how to provoke the situation.
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
-  child.cmd("bd | tabnew | edit Makefile")
+  child.cmd("bd | tabnew | edit .luacheckrc")
   eq(parse_changelist(license_bufnr), { expected, expected_pos })
 
   -- Ensure unrestored buffers are handled properly
@@ -121,7 +121,7 @@ T["get_loaded"] = function()
 
   child.cmd("edit LICENSE")
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   -- Live state without special context
   eq(get_loaded(license_bufnr), true)
   child.cmd("bunload LICENSE")
@@ -146,7 +146,7 @@ T["get_last_pos"] = function()
 
   child.cmd("edit LICENSE | normal! 7gg2l")
   local license_bufnr = child.api.nvim_get_current_buf()
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   -- Live `"` mark without special context
   eq(get_last_pos(license_bufnr), { 7, 2 })
   -- An owed cursor restoration takes precedence

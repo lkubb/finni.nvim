@@ -1,0 +1,166 @@
+[tools]
+prek = "0.6.2"
+stylua = "2.5.2"
+shellcheck = "0.12.0"
+zizmor = "1.33.1"
+
+# for the fzf-lua picker backend tests
+fzf = "0.76.0"
+
+# for prek's lua backend (luacheck hook): it builds the rock with the
+# luarocks found in PATH. vfox-lua bundles a matching luarocks; without this,
+# an incompatible system Lua might be used (e.g. homebrew's 5.5)
+lua = "5.4.9"
+
+# uv is not required directly, but serves as a fallback provider for the
+# pipx backend and Python itself (e.g. when the system lacks Python 3.13+)
+uv = "0.14.0"
+
+emmylua-check = { version = "0.25.1", matching = "emmylua_check" }
+emmylua-doc-cli = { version = "0.25.1", matching = "emmylua_doc_cli" }
+"pipx:git+https://github.com/lkubb/emmylua-render" = "7229519a59d468046e61242f94a94dd4acb394aa"
+
+# for emmylua-render's vimdoc output
+pandoc = "3.15"
+
+
+[tool_alias]
+emmylua-check = "github:EmmyLuaLs/emmylua-analyzer-rust"
+emmylua-doc-cli = "github:EmmyLuaLs/emmylua-analyzer-rust"
+
+
+[hooks]
+# activate the git hooks when setting up the repo (skipped in CI)
+postinstall = 'test -n "$CI" || prek install --hook-command "mise exec -- prek" --install-hooks'
+
+
+[tasks.all]
+description = "Generate docs, lint, and run tests"
+depends = ["doc", "lint", "test"]
+
+[tasks.doc]
+description = "Generate documentation. Requires pandoc in PATH"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "• Rendering markdown docs"
+emmylua-render --no-expand '*InitOptsWithMeta' --format md --out README.md templates/finni.md.jinja
+
+echo "• Rendering vim docs"
+emmylua-render --no-expand '*InitOptsWithMeta' --format vim --out doc/finni.txt templates/finni.txt.jinja
+'''
+
+[tasks.test]
+description = "Run tests. Pass a file name (substrings allowed, e.g. `mise run test layout`) to only run matching tests"
+depends = ["deps", "_cleantest"]
+usage = 'arg "[file]" help="Only run tests in the first file matching this name (substrings allowed)"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+export XDG_CONFIG_HOME="$PWD/.test/env/config"
+export XDG_DATA_HOME="$PWD/.test/env/data"
+export XDG_STATE_HOME="$PWD/.test/env/state"
+export XDG_RUNTIME_DIR="$PWD/.test/env/run"
+export XDG_CACHE_HOME="$PWD/.test/env/cache"
+FILE="${usage_file:-}"
+
+if [ -n "$FILE" ]; then
+  FILE_NO_EXT="${FILE%.lua}"
+  if [ -f "tests/$FILE_NO_EXT.lua" ]; then
+    FOUND_FILE="tests/$FILE_NO_EXT.lua"
+  elif [ -f "$FILE_NO_EXT.lua" ]; then
+    FOUND_FILE="$FILE_NO_EXT.lua"
+  else
+    FOUND_FILE="$(find tests -path "*$FILE_NO_EXT*.lua" -type f | head -1)"
+  fi
+  if [ -z "$FOUND_FILE" ]; then
+    echo "Error: No test file matching '$FILE' found in tests/"
+    exit 1
+  fi
+  echo "Running tests in: $FOUND_FILE"
+  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run_file('$FOUND_FILE')"
+else
+  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run()"
+fi
+'''
+
+[tasks._cleantest]
+hide = true
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p .test/env/cache .test/env/config .test/env/data .test/env/state .test/env/run
+rm -rf .test/env/cache/nvim .test/env/config/nvim .test/env/data/nvim .test/env/state/nvim .test/env/run/nvim
+rm -f .test/nvim_init.lua .test/verbose_log
+'''
+
+[tasks.deps]
+description = "Install all library dependencies"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p deps
+while read -r name url; do
+  test -d "deps/$name" || git clone --filter=blob:none "$url" "deps/$name"
+done <<'EOF'
+nvim-dap https://github.com/mfussenegger/nvim-dap
+fzf-lua https://github.com/ibhagwan/fzf-lua
+gitsigns.nvim https://github.com/lewis6991/gitsigns.nvim
+mini.nvim https://github.com/nvim-mini/mini.nvim
+neogit https://github.com/NeogitOrg/neogit
+oil.nvim https://github.com/stevearc/oil.nvim
+plenary.nvim https://github.com/nvim-lua/plenary.nvim
+snacks.nvim https://github.com/folke/snacks.nvim
+telescope.nvim https://github.com/nvim-telescope/telescope.nvim
+EOF
+'''
+
+[tasks.typecheck]
+description = "Static analysis with emmylua_check"
+depends = ["deps"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "• Static analysis with emmylua_check"
+# single quotes intentional, $VIMRUNTIME is a vim expression, not a shell one
+VIMRUNTIME=$(nvim -es '+put=$VIMRUNTIME|print|quit!')
+export VIMRUNTIME
+emmylua_check --warnings-as-errors -c .emmyrc.json lua tests
+'''
+
+[tasks.lint]
+description = "Run linters, test-render md/vim docs and EmmyLuaLS typechecking"
+depends = ["fastlint", "typecheck"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "• Checking vim doc template"
+emmylua-render --format vim templates/finni.txt.jinja >/dev/null
+'''
+
+[tasks.fastlint]
+description = "Run only fast linters, test-render md docs"
+depends = ["deps"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "• Checking markdown doc template"
+emmylua-render --format md templates/finni.md.jinja >/dev/null # todo: markdownlint?
+
+echo "• Basic static analysis with luacheck"
+prek run luacheck --all-files
+
+echo "• Checking formatting"
+stylua --check lua tests
+'''
+
+[tasks.clean]
+description = "Reset the repository to a clean state"
+run = "rm -rf .test deps .venv venv"

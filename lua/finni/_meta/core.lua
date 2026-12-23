@@ -2,10 +2,15 @@
 ---@namespace finni.core
 
 ---@alias BufUUID string An internal UUID that is used to keep track of buffers between snapshot restorations.
+
 ---@alias WinID integer Nvim window ID
+
 ---@alias WinNr integer Nvim window number
+
 ---@alias BufNr integer Nvim buffer number
+
 ---@alias TabID integer Nvim tab ID
+
 ---@alias TabNr integer Nvim tab number
 
 ---@class AnonymousMark: integer[]

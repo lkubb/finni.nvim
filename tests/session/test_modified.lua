@@ -75,7 +75,7 @@ end
 
 T["save modified"]["changes persist over restarts without restoration"] = function()
   setup_license_mod()
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   reload({ modified = true })
   reload({ modified = true })
   reload({ modified = true })
@@ -85,7 +85,7 @@ end
 
 T["save modified"]["changes in unnamed buffer persist over restarts without restoration"] = function()
   setup_unnamed_mod()
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   reload({ modified = true })
   reload({ modified = true })
   reload({ modified = true })
@@ -130,7 +130,7 @@ end
 
 T["save modified"]["changes are reflected in buffer text before restoration"] = function()
   setup_license_mod()
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   reload({ modified = true })
   match(child.get_buftext({ pattern = "LICENSE$" }), "Permmmission")
 end
@@ -139,7 +139,7 @@ T["save modified"]["changes are reflected in unnamed buffer text before restorat
   setup_unnamed_mod()
   sess.save("test_session", { modified = true })
   local uuid = child.b.finni_ctx.uuid
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   reload({ modified = true })
   match(child.get_buftext({ uuid = uuid }), "asdf\nghij")
 end

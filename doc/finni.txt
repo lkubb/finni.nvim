@@ -765,17 +765,17 @@ DEFAULTS
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -897,6 +897,8 @@ DEFAULTS
           `strftime` format string used for rendering time of call. Defaults
           to `%Y-%m-%d %H:%M:%S`
       • {handler}? `fun(line: `|finni.log.Line|`)`
+          Custom function in charge of outputting log lines. Mostly useful
+          in tests.
 }}}
 
 
@@ -959,17 +961,17 @@ DEFAULTS
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -1201,17 +1203,17 @@ save({name}, {opts})                                      *finni.session.save()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -1301,17 +1303,17 @@ save_tab({name}, {opts})                              *finni.session.save_tab()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -1414,17 +1416,17 @@ load({name}, {opts})                                      *finni.session.load()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -1460,7 +1462,7 @@ detach({target}, {reason}, {opts})                      *finni.session.detach()*
     if unspecified).
 
     Parameters: ~
-      • {target}? `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|`|finni.core.Session.TargetSentinel|`|string...)`
+      • {target}? |finni.core.Session.TargetSpec|
           The scope (see `M.target`)/session name/tabid to detach from, or a
           list of these. If unspecified, detaches all sessions.
       • {reason}? `(`|finni.core.Session.DetachReasonBuiltin|`|string)`
@@ -1635,17 +1637,17 @@ load({autosession}, {opts})                                  *finni.auto.load()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -1739,17 +1741,17 @@ switch({session}, {project}, {opts})                       *finni.auto.switch()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -1846,17 +1848,17 @@ start({cwd}, {opts})                                        *finni.auto.start()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -2179,17 +2181,17 @@ Type Reference                                            *finni-type-reference*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -2348,17 +2350,17 @@ Type Reference                                            *finni-type-reference*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -2474,17 +2476,17 @@ Type Reference                                            *finni-type-reference*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -2654,17 +2656,17 @@ Type Reference                                            *finni-type-reference*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -2857,17 +2859,17 @@ Type Reference                                            *finni-type-reference*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -2962,17 +2964,17 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -3141,14 +3143,28 @@ ActiveSession:detach({reason}, {opts})       *finni.core.ActiveSession:detach()*
 
 ActiveSession:save({opts})                     *finni.core.ActiveSession:save()*
     Save this session following its configured configuration. Note: Any save
-    configuration must be applied via `Session.update(opts)` before callig
+    configuration must be applied via `Session.update(opts)` before calling
     this method since all session-specific options that might be contained in
     `opts` are overridden with ones configured for the session.
 
     Parameters: ~
-      • {opts} `unknown`
+      • {opts}? `(`|finni.SideEffects.Notify|` & `|finni.core.Session.KnownHookOpts|` & `|finni.core.PassthroughOpts|`)`
           Success notification setting plus options that need to be passed
           through to pre_save/post_save hooks.
+
+          Table fields:{{{
+          • {notify}? `boolean`
+              Notify on success
+          • {dir}? `string`
+              Name of session directory (overrides config.dir)
+          • {attach}? `boolean`
+              Attach to/stay attached to session after operation
+          • {reset}? `boolean`
+              When detaching a session in the process, unload associated
+              resources/reset everything during the operation when restoring
+              a snapshot.
+}}}
+
 
     Returns: ~
         {success} `boolean`
@@ -3233,17 +3249,17 @@ ActiveSession:autosave({opts}, {force})    *finni.core.ActiveSession:autosave()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -3356,17 +3372,17 @@ ActiveSession:autosave({opts}, {force})    *finni.core.ActiveSession:autosave()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -3461,17 +3477,17 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -3633,14 +3649,28 @@ IdleSession:detach({reason}, {opts})           *finni.core.IdleSession:detach()*
 
 IdleSession:save({opts})                         *finni.core.IdleSession:save()*
     Save this session following its configured configuration. Note: Any save
-    configuration must be applied via `Session.update(opts)` before callig
+    configuration must be applied via `Session.update(opts)` before calling
     this method since all session-specific options that might be contained in
     `opts` are overridden with ones configured for the session.
 
     Parameters: ~
-      • {opts} `unknown`
+      • {opts}? `(`|finni.SideEffects.Notify|` & `|finni.core.Session.KnownHookOpts|` & `|finni.core.PassthroughOpts|`)`
           Success notification setting plus options that need to be passed
           through to pre_save/post_save hooks.
+
+          Table fields:{{{
+          • {notify}? `boolean`
+              Notify on success
+          • {dir}? `string`
+              Name of session directory (overrides config.dir)
+          • {attach}? `boolean`
+              Attach to/stay attached to session after operation
+          • {reset}? `boolean`
+              When detaching a session in the process, unload associated
+              resources/reset everything during the operation when restoring
+              a snapshot.
+}}}
+
 
     Returns: ~
         {success} `boolean`
@@ -3847,17 +3877,17 @@ IdleSession:save({opts})                         *finni.core.IdleSession:save()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -3952,17 +3982,17 @@ from_snapshot({name}, {session_file}, {state_dir}, {context_dir}, {opts})
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -4088,7 +4118,7 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
                                                  *finni.core.Session.AttachHook*
 `finni.core.Session.AttachHook` (ALIAS) ~
     Type: ~
-      `fun(session: `|finni.core.IdleSession|`)`
+      `fun(session: `|finni.core.IdleSession|`<`|finni.core.Session.Target|`>)`
 
     Attach hooks can inspect the session. Modifying it in-place should work,
     but it’s not officially supported.
@@ -4096,7 +4126,7 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
                                                  *finni.core.Session.DetachHook*
 `finni.core.Session.DetachHook` (ALIAS) ~
     Type: ~
-      `(fun(session: `|finni.core.ActiveSession|`, reason: (`|finni.core.Session.DetachReasonBuiltin|`|string), opts: (`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`)) -> (`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`))?`
+      `fun(session: `|finni.core.ActiveSession|`<`|finni.core.Session.Target|`>, reason: (`|finni.core.Session.DetachReasonBuiltin|`|string), opts: (`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`)) -> (`|finni.core.Session.DetachOpts|` & `|finni.core.PassthroughOpts|`)?`
 
     Detach hooks can modify detach opts in place or return new ones. They
     can inspect the session. Modifying it in-place should work, but it’s
@@ -4128,6 +4158,15 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
     Detach reasons are purely informational: they are passed to detach hooks,
     but behavior is controlled exclusively via the detach opts. These are the
     reasons the core session handling emits itself.
+
+                                               *finni.core.Session.GlobalTarget*
+`finni.core.Session.GlobalTarget` (CLASS) ~
+
+    The associated session is global-scoped
+
+    Fields: ~
+      • {tab_scoped} `false`
+      • {tabid} `nil`
 
                                               *finni.core.Session.Init.Autosave*
 `finni.core.Session.Init.Autosave` (CLASS) ~
@@ -4226,17 +4265,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -4310,17 +4349,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -4338,6 +4377,52 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
       • {meta}? `table`
           External data remembered in association with this session. Useful
           to build on top of the core API.
+
+                                              *finni.core.Session.KnownHookOpts*
+`finni.core.Session.KnownHookOpts` (ALIAS) ~
+    Type: ~
+      `(`|finni.core.Session.KnownHookOpts.Dir|` & `|finni.core.Session.KnownHookOpts.SideEffects|`)`
+
+    All internally known hook params that should be passed to pre/post
+    save/load hooks if possible.
+
+    Fields: ~
+      • {dir}? `string`
+          Name of session directory (overrides config.dir)
+      • {attach}? `boolean`
+          Attach to/stay attached to session after operation
+      • {reset}? `boolean`
+          When detaching a session in the process, unload associated
+          resources/reset everything during the operation when restoring
+          a snapshot.
+
+                                          *finni.core.Session.KnownHookOpts.Dir*
+`finni.core.Session.KnownHookOpts.Dir` (ALIAS) ~
+    Type: ~
+      |finni.session.DirParam|
+
+    Compatibility with resession-style hooks from the `finni.session` API
+
+    Fields: ~
+      • {dir}? `string`
+          Name of session directory (overrides config.dir)
+
+                                  *finni.core.Session.KnownHookOpts.SideEffects*
+`finni.core.Session.KnownHookOpts.SideEffects` (ALIAS) ~
+    Type: ~
+      `(`|finni.SideEffects.Attach|` & `|finni.SideEffects.Reset|`)`
+
+    Tell hooks about what happens next. This is the only form that’s
+    supported in `core.session`. `reset` being `auto` should be handled
+    before.
+
+    Fields: ~
+      • {attach}? `boolean`
+          Attach to/stay attached to session after operation
+      • {reset}? `boolean`
+          When detaching a session in the process, unload associated
+          resources/reset everything during the operation when restoring
+          a snapshot.
 
                                                 *finni.core.Session.RestoreOpts*
 `finni.core.Session.RestoreOpts` (ALIAS) ~
@@ -4366,6 +4451,11 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
       • {tab_scoped} `true`
       • {tabid} |finni.core.TabID|
 
+                                                     *finni.core.Session.Target*
+`finni.core.Session.Target` (ALIAS) ~
+    Type: ~
+      `(`|finni.core.Session.TabTarget|`|`|finni.core.Session.GlobalTarget|`)`
+
                                              *finni.core.Session.TargetSentinel*
 `finni.core.Session.TargetSentinel` (CLASS) ~
 
@@ -4379,6 +4469,15 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           `active` - the current tabpage’s session, falling back to the
           global one. `active_tab` - the current tabpage’s session only.
           `all_tabs` - all attached tab-scoped sessions.
+
+                                                 *finni.core.Session.TargetSpec*
+`finni.core.Session.TargetSpec` (ALIAS) ~
+    Type: ~
+      `(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`|(`|finni.core.Session.TargetSentinel|`|string|`|finni.core.TabID|`)[])`
+
+    Addresses attached sessions in session operations like detaching. Strings
+    always refer to session names, numbers to tabpage IDs. Lists can mix all
+    forms and resolve to the deduplicated union.
 
                                                            *finni.core.Snapshot*
 `finni.core.Snapshot` (CLASS) ~
@@ -4559,17 +4658,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -4667,6 +4766,37 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
       • {efm}? `string`
           Error format string to use for parsing lines
 
+                                                *finni.core.Snapshot.QFListItem*
+`finni.core.Snapshot.QFListItem` (CLASS) ~
+
+    A single item in a quickfix/location list
+
+    Fields: ~
+      • {module} `string`
+          Module name (?)
+      • {lnum} `integer`
+          Referenced line in the file, 1-indexed
+      • {col} `integer`
+          Referenced column in the line of the file, also 1-indexed
+      • {vcol} `boolean`
+          Whether `col` is visual index or byte index
+      • {nr} `integer`
+          Item index in the list
+      • {pattern} `string`
+          Search pattern used to locate the item
+      • {text} `string`
+          Item description
+      • {type} `string`
+          Type of the item (?)
+      • {valid} `boolean`
+          Whether error message was recognized (?)
+      • {filename}? `integer`
+          Index of path of the file this entry points to in `buflist`
+      • {end_lnum}? `integer`
+          For multiline items, last referenced line
+      • {end_col}? `integer`
+          For ranged items, last referenced column number
+
                                                    *finni.core.Snapshot.TabData*
 `finni.core.Snapshot.TabData` (CLASS) ~
 
@@ -4696,20 +4826,13 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
 
     Nvim window ID
 
-                                                               *finni.log.Level*
-`finni.log.Level` (ALIAS) ~
-    Type: ~
-      `("TRACE"|"DEBUG"|"INFO"|"WARN"|"ERROR"|"OFF")`
-
-    Log level name in uppercase, for internal references and log output
-
                                                                 *finni.log.Line*
 `finni.log.Line` (CLASS) ~
 
     Log call information passed to `handler`
 
     Fields: ~
-      • {level} |finni.log.Level|
+      • {level} `("TRACE"|"DEBUG"|"INFO"|"WARN"|"ERROR"|"OFF")`
           Name of log level, uppercase
       • {message} `string`
           Final, formatted log message
@@ -4824,17 +4947,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -4922,17 +5045,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 
@@ -5071,17 +5194,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
               Save/load buffer-specific (local) marks.
 
               {Note}: Enable this if you track the `changelist`.
-          • {search_history}? `(integer|boolean)`
+          • {search_history}? `(boolean|integer)`
               Maximum number of search history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {command_history}? `(integer|boolean)`
+          • {command_history}? `(boolean|integer)`
               Maximum number of command history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
               _Only in global sessions._
-          • {input_history}? `(integer|boolean)`
+          • {input_history}? `(boolean|integer)`
               Maximum number of input history items to persist. Defaults to
               false. If set to `true`, maps to the 'history' option.
 
@@ -5182,6 +5305,8 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           `strftime` format string used for rendering time of call. Defaults
           to `%Y-%m-%d %H:%M:%S`
       • {handler}? `fun(line: `|finni.log.Line|`)`
+          Custom function in charge of outputting log lines. Mostly useful
+          in tests.
 
                                                       *finni.UserConfig.session*
 `finni.UserConfig.session` (CLASS) ~
@@ -5238,17 +5363,17 @@ PendingSession:delete({opts})               *finni.core.PendingSession:delete()*
           Save/load buffer-specific (local) marks.
 
           {Note}: Enable this if you track the `changelist`.
-      • {search_history}? `(integer|boolean)`
+      • {search_history}? `(boolean|integer)`
           Maximum number of search history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {command_history}? `(integer|boolean)`
+      • {command_history}? `(boolean|integer)`
           Maximum number of command history items to persist. Defaults to
           false. If set to `true`, maps to the 'history' option.
 
           _Only in global sessions._
-      • {input_history}? `(integer|boolean)`
+      • {input_history}? `(boolean|integer)`
           Maximum number of input history items to persist. Defaults to false.
           If set to `true`, maps to the 'history' option.
 

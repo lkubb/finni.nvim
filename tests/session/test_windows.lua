@@ -27,7 +27,7 @@ T["winfixheight window keeps its height when the layout is scaled"] = function()
   child.cmd("lopen")
   child.cmd("wincmd x") -- move the loclist window above its file window
   -- A third window gives nvim a non-fixed window to take space from on resizes
-  child.cmd("botright split Makefile")
+  child.cmd("botright split .luacheckrc")
   local locwin = child.fn.win_getid(1)
   child.api.nvim_win_set_height(locwin, 5)
   eq(child.fn.getwininfo(locwin)[1].loclist, 1)
@@ -49,8 +49,8 @@ T["winfixheight window keeps its height when the layout is scaled"] = function()
 end
 
 T["tab session saved from another tab restores its layout intact"] = function()
-  child.cmd("edit Makefile") -- lower bufnr than LICENSE
-  child.cmd("split LICENSE") -- top: Makefile, bottom: LICENSE (splitbelow is set)
+  child.cmd("edit .luacheckrc") -- lower bufnr than LICENSE
+  child.cmd("split LICENSE") -- top: .luacheckrc, bottom: LICENSE (splitbelow is set)
   sess.save_tab("test_session")
   child.cmd("tabnew")
   child.cmd("edit README.md")
@@ -61,7 +61,7 @@ T["tab session saved from another tab restores its layout intact"] = function()
     local bufnr = child.api.nvim_win_get_buf(child.fn.win_getid(i))
     prenames[i] = vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufnr), ":t")
   end
-  eq(prenames, { "Makefile", "LICENSE" })
+  eq(prenames, { ".luacheckrc", "LICENSE" })
   child.restart()
   sess.load("test_session")
   child.wait(function()
@@ -73,7 +73,7 @@ T["tab session saved from another tab restores its layout intact"] = function()
     local bufnr = child.api.nvim_win_get_buf(child.fn.win_getid(i))
     names[i] = vim.fn.fnamemodify(child.api.nvim_buf_get_name(bufnr), ":t")
   end
-  eq(names, { "Makefile", "LICENSE" })
+  eq(names, { ".luacheckrc", "LICENSE" })
 end
 
 return T

@@ -50,6 +50,7 @@
 
 --- API options for `session.load`
 ---@alias LoadOpts DirParam & Session.InitOptsWithMeta & Attach & ResetAuto & Save & SilenceErrors
+
 ---@alias LoadOptsParsed LoadOpts & Reset
 
 --- API options for `session.detach`

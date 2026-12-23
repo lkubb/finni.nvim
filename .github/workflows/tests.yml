@@ -1,4 +1,11 @@
+---
 name: Tests
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -7,117 +14,167 @@ on:
   pull_request:
 
 jobs:
-  stylua:
-    name: StyLua
-    runs-on: ubuntu-24.04
+  prek:
+    name: Prek
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+
     steps:
-      - uses: actions/checkout@v5
-      - name: Stylua
-        uses: JohnnyMorganz/stylua-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          version: v2.5.2
-          args: --check lua tests
+          persist-credentials: false
+
+      - name: Install tools via mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
+        with:
+          version: 2026.12.6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache prek hook environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.cache/prek
+          key: prek-${{ runner.os }}-${{ hashFiles('prek.toml') }}
+
+      - name: Install Prek Hooks
+        run: |
+          prek install-hooks
+
+      - name: Run all hooks
+        env:
+          # enable zizmor's online audits
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          prek run --all-files
 
   typecheck:
     name: EmmyLuaCheck
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    env:
+      MISE_NEOVIM_VERSION: 0.12.2
+
     steps:
-      - uses: actions/checkout@v5
-      - name: Install EmmyLuaCheck
-        uses: jaxxstorm/action-install-gh-release@v2.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          repo: EmmyLuaLs/emmylua-analyzer-rust
-          tag: 0.25.1
-          asset-name: emmylua_check
-          chmod: 0755
-      - name: Install Neovim and dependencies
-        run: |
-          bash ./.github/workflows/install_nvim.sh
-          make deps
+          persist-credentials: false
+
+      - name: Install EmmyLuaCheck and Neovim via mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
+        with:
+          version: 2026.12.6
         env:
-          NVIM_TAG: v0.12.2
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run check
-        run: |-
-          export VIMRUNTIME=$(nvim -es '+put=$VIMRUNTIME|print|quit!')
-          emmylua_check --warnings-as-errors -c .emmyrc.json lua tests
+        run: |
+          mise run typecheck
 
   run_tests:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - nvim_tag: v0.10.0
-          - nvim_tag: v0.11.7
-          - nvim_tag: v0.12.2
-          - nvim_tag: nightly
+          - nvim_version: 0.10.0
+          - nvim_version: 0.11.7
+          - nvim_version: 0.12.2
+          - nvim_version: nightly
 
     name: Run tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     env:
-      NVIM_TAG: ${{ matrix.nvim_tag }}
+      MISE_NEOVIM_VERSION: ${{ matrix.nvim_version }}
+
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # required to run neogit extension test - rewrite?
+          persist-credentials: false
 
-      - name: Install Neovim and dependencies
-        run: |
-          bash ./.github/workflows/install_nvim.sh
-          sudo apt install fzf
+      - name: Install mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
+        with:
+          version: 2026.12.6
+          # The cache does not key on the resolved neovim version, which would
+          # pin `nightly` to whatever build was current when it was saved
+          cache: ${{ matrix.nvim_version != 'nightly' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run tests
         run: |
-          make test
+          mise run test
 
   update_docs:
     name: Update docs
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: 'false' # TODO: skip doc generation for now, need to be rewritten
+    permissions:
+      contents: write  # push doc updates to the repository
+    env:
+      MISE_NEOVIM_VERSION: 0.12.2
+
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           submodules: true
 
-      - name: Install Neovim and dependencies
-        run: |
-          bash ./.github/workflows/install_nvim.sh
+      - name: Install tools via mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01  # v5.6.2
+        with:
+          version: 2026.12.6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update docs
         run: |
-          python -m pip install pyparsing==3.0.9
-          make doc
+          mise run doc
+
       - name: Commit changes
         if: ${{ github.ref == 'refs/heads/main' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_MSG: |
+          COMMIT_MSG: |+
             [docgen] Update docs
             skip-checks: true
         run: |
           git config user.email "actions@github"
           git config user.name "Github Actions"
-          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git add README.md doc
           # Only commit and push if we have changes
-          git diff --quiet && git diff --staged --quiet || (git commit -m "${COMMIT_MSG}"; git push origin HEAD:${GITHUB_REF})
+          if ! (git diff --quiet && git diff --staged --quiet); then
+            git commit -m "${COMMIT_MSG}"
+            git push origin "HEAD:${GITHUB_REF}"
+          fi
 
   release:
     name: release
     if: 'false' # TODO: skip releasing, this is a WIP still
     needs:
-      - stylua
+      - prek
       - typecheck
       - run_tests
       - update_docs
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write  # create releases (release-please), push tags (action-create-tag)
+      pull-requests: write  # create release PRs (release-please)
+
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc  # v5.0.4
         id: release
         with:
           release-type: simple
-      - uses: actions/checkout@v5
-      - uses: rickstaa/action-create-tag@v1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: rickstaa/action-create-tag@a1c7777fcb2fee4f19b0f283ba888afa11678b72  # v1.7.2
         if: ${{ steps.release.outputs.release_created }}
         with:
           tag: stable

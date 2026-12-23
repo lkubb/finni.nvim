@@ -5,6 +5,7 @@
 
 --- API options for `auto.load`
 ---@alias LoadOpts Session.InitOptsWithMeta & Attach & Save & ResetAuto & SilenceErrors & PassthroughOpts
+
 ---@alias LoadOptsParsed LoadOpts & Reset
 
 --- API options for `auto.save`
@@ -71,7 +72,7 @@
 --- If Neovim was launched without arguments, loads the autosession for the process' CWD.
 --- If the single argument passed to Neovim is a directory, loads the autosession for that directory.
 --- There's no case where it enables monitoring without immediately loading an autosession.
----@alias InitHandler fun(ctx: {is_headless: boolean, is_pager: boolean}): (string|false)?
+---@alias InitHandler fun(ctx: {is_headless: boolean, is_pager: boolean}): ((string|false)?)
 
 -- The following aliases were created to ensure the UserConfig docs
 -- render correctly (function field docstrings are omitted).
@@ -80,10 +81,13 @@
 --- The default implementation calls into all other autosession hooks
 --- that can be overridden in the config.
 ---@alias SpecHook fun(cwd: string): finni.auto.AutosessionSpec?
+
 --- Function that derives workspace root and git-tracked status from a path.
 ---@alias WorkspaceHook fun(cwd: string): [string, boolean]
+
 --- Function that derives the project name from output of WorkspaceHook.
 ---@alias ProjectNameHook fun(workspace: string, git_info: finni.auto.AutosessionSpec.GitInfo?): string
+
 --- Function that derives the session name from output of WorkspaceHook and ProjectNameHook.
 ---@alias SessionNameHook fun(meta: {cwd: string, workspace: string, project_name: string, git_info: finni.auto.AutosessionSpec.GitInfo?}): string
 

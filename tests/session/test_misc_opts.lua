@@ -90,7 +90,7 @@ T["on_detach can modify opts"] = function()
       return { save = false }
     end,
   })
-  child.cmd("edit Makefile")
+  child.cmd("edit .luacheckrc")
   sess.detach(nil, nil, { save = true })
   child.restart()
   sess.load("test_session")
