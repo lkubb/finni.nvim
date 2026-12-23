@@ -1,0 +1,22 @@
+# Test dependencies. Single source of truth for the `deps` mise task (which
+# clones/materializes them) and scripts/minimal_init.lua (which puts them on
+# the runtimepath).
+#
+# Format: <name> <url> [<min_head_nvim> <fallback_ref>]
+#
+# Deps are tracked at HEAD so CI signals upstream breakage. When a dep's HEAD
+# stops supporting an old nvim version still in the test matrix, declare the
+# minimum nvim version its HEAD works with and a compatible release ref:
+# runs on older nvim then use a pinned checkout of that release instead,
+# mirroring what users on old nvim would install.
+fzf-lua https://github.com/ibhagwan/fzf-lua
+# gitsigns HEAD requires nvim 0.12 officially and breaks below 0.11 (vim.validate)
+gitsigns.nvim https://github.com/lewis6991/gitsigns.nvim 0.11 v2.1.0
+mini.nvim https://github.com/nvim-mini/mini.nvim
+neogit https://github.com/NeogitOrg/neogit
+nvim-dap https://github.com/mfussenegger/nvim-dap
+oil.nvim https://github.com/stevearc/oil.nvim
+plenary.nvim https://github.com/nvim-lua/plenary.nvim
+snacks.nvim https://github.com/folke/snacks.nvim
+# telescope HEAD requires nvim 0.11+
+telescope.nvim https://github.com/nvim-telescope/telescope.nvim 0.11 v0.2.2

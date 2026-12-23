@@ -120,19 +120,17 @@ run = '''
 set -euo pipefail
 
 mkdir -p deps
-while read -r name url; do
-  test -d "deps/$name" || git clone --filter=blob:none "$url" "deps/$name"
-done <<'EOF'
-nvim-dap https://github.com/mfussenegger/nvim-dap
-fzf-lua https://github.com/ibhagwan/fzf-lua
-gitsigns.nvim https://github.com/lewis6991/gitsigns.nvim
-mini.nvim https://github.com/nvim-mini/mini.nvim
-neogit https://github.com/NeogitOrg/neogit
-oil.nvim https://github.com/stevearc/oil.nvim
-plenary.nvim https://github.com/nvim-lua/plenary.nvim
-snacks.nvim https://github.com/folke/snacks.nvim
-telescope.nvim https://github.com/nvim-telescope/telescope.nvim
-EOF
+# see tests/deps.list for the format
+grep -Ev '^[[:space:]]*(#|$)' tests/deps.list | while read -r name url min_nvim ref; do
+  if [ ! -d "deps/$name" ]; then
+    echo "• Cloning deps/$name"
+    git clone --quiet --filter=blob:none "$url" "deps/$name"
+  fi
+  if [ -n "${ref:-}" ] && [ ! -d "deps/$name@$ref" ]; then
+    echo "• Materializing deps/$name@$ref (only used on nvim <$min_nvim)"
+    git -C "deps/$name" worktree add --quiet --detach "../$name@$ref" "$ref"
+  fi
+done
 '''
 
 [tasks.typecheck]

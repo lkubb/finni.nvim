@@ -30,11 +30,6 @@ getmetatable(T).opts.parametrize = vim
   :totable()
 
 local function get_picker(picker)
-  if picker == "telescope" then
-    if vim.fn.has("nvim-0.11") == 0 then
-      MiniTest.skip("Telescope requires nvim 0.11+")
-    end
-  end
   return pickers[picker]
 end
 
@@ -209,9 +204,6 @@ T["Telescope command passes theme opts and project_name"] = function(picker)
   if picker ~= "telescope" then
     return
   end
-  if vim.fn.has("nvim-0.11") == 0 then
-    MiniTest.skip("Telescope requires nvim 0.11+")
-  end
   local _, _, project_name = fixtures.autosession("basic")
   child.cmd(("Telescope finni auto theme=dropdown project_name=%s"):format(project_name))
   none(child.filter_log({ level = "error" }))
@@ -284,9 +276,6 @@ T["Pickers are registered"] = function(picker)
   elseif picker == "fzf_lua" then
     cmd = "FzfLua finni_auto_all"
   elseif picker == "telescope" then
-    if vim.fn.has("nvim-0.11") == 0 then
-      MiniTest.skip("Telescope requires nvim 0.11+")
-    end
     cmd = "Telescope finni auto_all"
     needs_setup = false
   end
