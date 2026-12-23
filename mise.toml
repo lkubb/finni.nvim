@@ -29,8 +29,9 @@ emmylua-check = "github:EmmyLuaLs/emmylua-analyzer-rust"
 emmylua-doc-cli = "github:EmmyLuaLs/emmylua-analyzer-rust"
 # The default (vfox) backend cannot install nvim <=0.10, whose GitHub release
 # assets lack digest metadata. aqua in turn cannot install `nightly` - CI
-# references the vfox backend explicitly for that
+# activates the vfox-backed alias via MISE_NEOVIM_NIGHTLY_VERSION for that
 neovim = "aqua:neovim/neovim"
+neovim-nightly = "vfox:jdx/vfox-neovim"
 
 
 [hooks]
@@ -141,8 +142,10 @@ run = '''
 set -euo pipefail
 
 echo "• Static analysis with emmylua_check"
+# The check results depend on the nvim runtime annotations, so pin the
+# version for reproducibility (e.g. vim.Iter only exists on 0.13+).
 # shellcheck disable=SC2016  # single quotes intentional, $VIMRUNTIME is a vim expression, not a shell one
-VIMRUNTIME=$(nvim -es '+put=$VIMRUNTIME|print|quit!')
+VIMRUNTIME=$(mise x neovim@0.13.0 -- nvim -es '+put=$VIMRUNTIME|print|quit!')
 export VIMRUNTIME
 emmylua_check --warnings-as-errors -c .emmyrc.json lua tests
 '''

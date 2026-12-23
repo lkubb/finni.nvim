@@ -110,19 +110,35 @@ function M.save_win(winid)
   return sav
 end
 
+---@param winid WinID
 ---@param config Status
 ---@param win layout.WinInfo
-local function open_status(config, win)
+local function open_status(winid, config, win)
   ---@cast ngrepo NeogitRepo
   -- Recreate for the instance's own cwd: the window cwd may have been changed (:lcd)
   local cwd = config.repo_cwd or config.cwd
   local repo = ngrepo.instance(cwd)
   local buf =
     require("neogit.buffers.status").new(require("neogit.config").values, repo.worktree_root, cwd)
+  buf.fold_state = config.fold_state
+  -- Don't feed buf.cursor_state: its shape changed from a line number to a
+  -- CursorLocation table (neogit#2066, 2026-12), so it's version-dependent.
+  -- Instead, restore the view ourselves once the initial refresh has redrawn
+  -- the buffer, which is signaled identically by both API generations.
   ---@diagnostic disable-next-line: need-check-nil
   local cursor_line = win.view and win.view.lnum or win.cursor[1]
-  buf.fold_state, buf.view_state, buf.cursor_state =
-    config.fold_state, config.view_state, cursor_line
+  local view = vim.tbl_extend("force", {}, config.view_state or {}, { lnum = cursor_line })
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "NeogitStatusRefreshed",
+    once = true,
+    callback = function()
+      if vim.api.nvim_win_is_valid(winid) then
+        vim.api.nvim_win_call(winid, function()
+          vim.fn.winrestview(view)
+        end)
+      end
+    end,
+  })
   buf:open("replace"):dispatch_refresh()
 end
 
@@ -145,7 +161,7 @@ function M.load_win(winid, config, win)
   ngrepo.instance(config.cwd)
   vim.api.nvim_set_current_win(winid)
   if config.ft == "NeogitStatus" then
-    open_status(config, win)
+    open_status(winid, config, win)
   elseif config.ft == "NeogitCommitView" then ---@diagnostic disable-line: unnecessary-if
     open_commit(config)
   -- elseif config.ft == "NeogitLogView" then
