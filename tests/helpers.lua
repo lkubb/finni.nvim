@@ -24,7 +24,8 @@ local path = require("finni.util.path")
 --       any `true` in the serialized data would be converted to e.g. require("vim._options").
 ldump.preserve_modules = false
 
-local init_file = ".test/nvim_init.lua"
+-- Set by the mise `test` task (unique per invocation), fallback for direct runs
+local init_file = (vim.env.FINNI_TEST_DIR or ".test") .. "/nvim_init.lua"
 
 --- Proxy for running module functions on child.
 ---@class ModuleProxy<Module>: Module

@@ -8,6 +8,11 @@ local fixtures = dofile("tests/fixtures.lua")
 local ex = helpers.ex
 local eq, ok, none = ex.eq, ex.ok, ex.none
 
+-- The pickers display `~`-shortened project paths truncated to the column
+-- width (which the unique per-run dir name can exceed), so only assert on a
+-- stable prefix of the projects dir as a readiness probe
+local projects_marker = vim.pesc(".test/")
+
 local T, child = helpers.new_test(nil, { n_retry = 2 })
 
 local pickers = {
@@ -99,7 +104,7 @@ T["All autosessions picker works"] = function(picker)
   picker = get_picker(picker)
   local sess_data = fixtures.autosession("basic")
   picker.auto_all_picker()
-  child.screen_contains("Finni Autosessions", ".test/projects")
+  child.screen_contains("Finni Autosessions", projects_marker)
   pcall(child.type_keys, 100, "<CR>")
   none(child.filter_log({ level = "error" }))
   child.screen_misses("Finni Autosessions")
@@ -232,7 +237,9 @@ T["fzf-lua selection survives separator chars in project paths"] = function(pick
   picker = get_picker(picker)
   local _, project_dir = fixtures.autosession("basic", "we) | ird: proj")
   picker.auto_all_picker()
-  child.screen_contains("Finni Autosessions", vim.pesc("we) | i"))
+  -- The weird name part may lie beyond the displayed path's truncation point,
+  -- so this only ensures entries are listed. Filtering matches full entries.
+  child.screen_contains("Finni Autosessions", projects_marker)
   -- Narrow the matches down to the session of the weird project before accepting
   child.type_keys("ird")
   pcall(child.type_keys, 100, "<CR>")
@@ -292,7 +299,7 @@ T["Pickers are registered"] = function(picker)
   else
     child.cmd(cmd)
   end
-  child.screen_contains("Finni Autosessions", vim.pesc(".test/projects"))
+  child.screen_contains("Finni Autosessions", projects_marker)
 end
 
 return T

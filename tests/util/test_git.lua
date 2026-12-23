@@ -10,7 +10,7 @@ local T, child = helpers.new_test()
 local util = require("finni.util")
 
 local gitutil = child.mod("util.git")
-local TESTDIR = ".test/tmp/util_git"
+local TESTDIR = (vim.env.FINNI_TEST_DIR or ".test") .. "/tmp/util_git"
 
 local function cleanup()
   util.path.rmdir(TESTDIR, { recursive = true })

@@ -58,19 +58,14 @@ emmylua-render --no-expand '*InitOptsWithMeta' --format vim --out doc/finni.txt 
 
 [tasks.test]
 description = "Run tests. Pass a file name (substrings allowed, e.g. `mise run test layout`) to only run matching tests"
-depends = ["deps", "_cleantest"]
+depends = ["deps"]
 usage = 'arg "[file]" help="Only run tests in the first file matching this name (substrings allowed)"'
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 
-export XDG_CONFIG_HOME="$PWD/.test/env/config"
-export XDG_DATA_HOME="$PWD/.test/env/data"
-export XDG_STATE_HOME="$PWD/.test/env/state"
-export XDG_RUNTIME_DIR="$PWD/.test/env/run"
-export XDG_CACHE_HOME="$PWD/.test/env/cache"
 FILE="${usage_file:-}"
-
+FOUND_FILE=""
 if [ -n "$FILE" ]; then
   FILE_NO_EXT="${FILE%.lua}"
   if [ -f "tests/$FILE_NO_EXT.lua" ]; then
@@ -84,22 +79,36 @@ if [ -n "$FILE" ]; then
     echo "Error: No test file matching '$FILE' found in tests/"
     exit 1
   fi
-  echo "Running tests in: $FOUND_FILE"
-  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run_file('$FOUND_FILE')"
-else
-  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run()"
 fi
-'''
 
-[tasks._cleantest]
-hide = true
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
+# Each invocation gets a unique state dir, so parallel runs don't clobber
+# each other. Successful runs clean up after themselves, failed ones (and
+# FINNI_DEBUG ones) keep their artifacts for inspection.
+mkdir -p .test
+find .test -maxdepth 1 -name 'run-*' -type d -mtime +1 -exec rm -rf {} + 2>/dev/null || true
+FINNI_TEST_DIR="$(mktemp -d "$PWD/.test/run-XXXXXX")"
+export FINNI_TEST_DIR
+export XDG_CONFIG_HOME="$FINNI_TEST_DIR/env/config"
+export XDG_DATA_HOME="$FINNI_TEST_DIR/env/data"
+export XDG_STATE_HOME="$FINNI_TEST_DIR/env/state"
+export XDG_RUNTIME_DIR="$FINNI_TEST_DIR/env/run"
+export XDG_CACHE_HOME="$FINNI_TEST_DIR/env/cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_RUNTIME_DIR" "$XDG_CACHE_HOME"
 
-mkdir -p .test/env/cache .test/env/config .test/env/data .test/env/state .test/env/run
-rm -rf .test/env/cache/nvim .test/env/config/nvim .test/env/data/nvim .test/env/state/nvim .test/env/run/nvim
-rm -f .test/nvim_init.lua .test/verbose_log
+rc=0
+if [ -n "$FOUND_FILE" ]; then
+  echo "Running tests in: $FOUND_FILE"
+  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run_file('$FOUND_FILE')" || rc=$?
+else
+  nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "lua MiniTest.run()" || rc=$?
+fi
+
+if [ "$rc" -eq 0 ] && [ -z "${FINNI_DEBUG:-}" ]; then
+  rm -rf "$FINNI_TEST_DIR"
+else
+  echo "Test artifacts kept at $FINNI_TEST_DIR"
+fi
+exit "$rc"
 '''
 
 [tasks.deps]

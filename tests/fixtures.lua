@@ -43,7 +43,12 @@ local M = {}
 
 local PROJECTS_SRC = "tests/files/projects/"
 local SESSIONS_SRC = "tests/files/sessions/"
-local PROJECTS = ".test/projects"
+-- Both are set by the mise `test` task (unique per invocation), fallbacks for direct runs
+local PROJECTS = (os.getenv("FINNI_TEST_DIR") or ".test") .. "/projects"
+local DATA_DIR = (os.getenv("XDG_DATA_HOME") or ".test/env/data") .. "/nvim"
+
+--- Directory fixture projects are copied into. Exposed for assertions on displayed paths.
+M.projects_dir = PROJECTS
 
 --- Copy a fixture project to a temp path
 ---@param name string Name of the fixture project
@@ -99,7 +104,7 @@ function M.session(name, clean)
   local data = vim.json.decode(
     (assert(util.path.read_file(src)):gsub("%$%{PROJECT%}", rstrip(project_dir, "/")))
   )
-  local dst = ".test/env/data/nvim/session/" .. name .. ".json"
+  local dst = DATA_DIR .. "/session/" .. name .. ".json"
   if clean then
     util.path.rmdir(vim.fn.fnamemodify(dst, ":h"), { recursive = true })
   end
@@ -120,7 +125,7 @@ function M.autosession(name, dst_name)
   local data = vim.json.decode(
     (assert(util.path.read_file(src)):gsub("%$%{PROJECT%}", rstrip(project_dir, "/")))
   )
-  local dst = ".test/env/data/nvim/finni/" .. util.path.escape(project_name) .. "/default.json"
+  local dst = DATA_DIR .. "/finni/" .. util.path.escape(project_name) .. "/default.json"
   util.path.write_json_file(dst, data)
   return vim.fn.fnamemodify(dst, ":p"), project_dir, project_name
 end

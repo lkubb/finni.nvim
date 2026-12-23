@@ -157,8 +157,14 @@ end
 T["Round-trip save stability"] = MiniTest.new_set()
 
 T["Round-trip save stability"]["manual session"] = function()
-  local session_file = vim.fn.fnamemodify(".test/env/data/nvim/session/roundtrip.json", ":p")
-  local state_dir = vim.fn.fnamemodify(".test/env/data/nvim/session/.state/roundtrip", ":p")
+  local session_file = vim.fn.fnamemodify(
+    (vim.env.XDG_DATA_HOME or ".test/env/data") .. "/nvim/session/roundtrip.json",
+    ":p"
+  )
+  local state_dir = vim.fn.fnamemodify(
+    (vim.env.XDG_DATA_HOME or ".test/env/data") .. "/nvim/session/.state/roundtrip",
+    ":p"
+  )
   sess.delete("roundtrip", { silence_errors = true })
 
   build_state(child, {
@@ -191,8 +197,10 @@ end
 T["Round-trip save stability"]["autosession"] = function()
   local project_dir = fixtures.project("basic")
   local project_name = util.auto.workspace_project_map(project_dir .. "/")
-  local data_dir =
-    vim.fn.fnamemodify(".test/env/data/nvim/finni/" .. util.path.escape(project_name), ":p")
+  local data_dir = vim.fn.fnamemodify(
+    (vim.env.XDG_DATA_HOME or ".test/env/data") .. "/nvim/finni/" .. util.path.escape(project_name),
+    ":p"
+  )
   util.path.rmdir(data_dir, { recursive = true })
   for _, f in ipairs({ "marks.txt", "mod.txt", "unloaded.txt" }) do
     local lines = {}

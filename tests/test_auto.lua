@@ -188,7 +188,10 @@ T["migrate_projects reports failed renames as errors"] = function()
     { global = { cwd = project_dir } }
   )
   -- Ensure the rename target's parent dir is missing so os.rename fails
-  util.path.rmdir(vim.fn.fnamemodify(".test/env/data/nvim/finni", ":p"), { recursive = true })
+  util.path.rmdir(
+    vim.fn.fnamemodify((vim.env.XDG_DATA_HOME or ".test/env/data") .. "/nvim/finni", ":p"),
+    { recursive = true }
+  )
   local ret = child.lua_func(function(root)
     return require("finni.auto").migrate_projects({ dry_run = false, old_root = root })
   end, old_root)
@@ -223,7 +226,8 @@ T["migrate_projects moves session state dirs along"] = function()
     util.path.join(old_root, "oldproj", "feat_x", "modified_buffers", "u.buffer"),
     "unsaved content"
   )
-  local finni_dir = vim.fn.fnamemodify(".test/env/data/nvim/finni", ":p")
+  local finni_dir =
+    vim.fn.fnamemodify((vim.env.XDG_DATA_HOME or ".test/env/data") .. "/nvim/finni", ":p")
   util.path.rmdir(finni_dir, { recursive = true })
   util.path.mkdir(finni_dir)
   local ret = child.lua_func(function(root)

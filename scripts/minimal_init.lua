@@ -10,10 +10,12 @@ vim.bo.swapfile = false
 vim.go.splitright = true
 vim.go.splitbelow = true
 
+-- Set by the mise `test` task (unique per invocation), fallback for direct runs
+local test_dir = vim.env.FINNI_TEST_DIR or vim.fs.joinpath(vim.g.finni_root, ".test")
+
 if vim.env.FINNI_DEBUG then
   vim.go.verbose = vim.env.FINNI_DEBUG == "1" and 10 or tonumber(vim.env.FINNI_DEBUG)
-  vim.go.verbosefile =
-    vim.fs.joinpath(vim.g.finni_root, ".test", "verbose_log_" .. tostring(vim.fn.getpid()))
+  vim.go.verbosefile = vim.fs.joinpath(test_dir, "verbose_log_" .. tostring(vim.fn.getpid()))
 end
 
 -- Set up 'mini.test' only when calling headless Neovim (like with `make test`)
@@ -40,7 +42,7 @@ if #vim.api.nvim_list_uis() == 0 then
   require("mini.test").setup()
 end
 
-local init_file = vim.fs.joinpath(vim.g.finni_root, ".test", "nvim_init.lua")
+local init_file = vim.fs.joinpath(test_dir, "nvim_init.lua")
 local function _logerr(msg)
   local fconf = require("finni.config")
   if not fconf.log then
