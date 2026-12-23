@@ -675,8 +675,7 @@ function M.restore(snapshot, opts, snapshot_ctx)
         if i > 1 then
           vim.cmd.tabnew()
           -- Tabnew creates a new empty buffer. Dispose of it when hidden.
-          vim.bo.buflisted = false
-          vim.bo.bufhidden = "wipe"
+          require("finni.core.layout").mark_disposable()
         end
         if tab.cwd then
           vim.cmd.tcd({ args = { vim.fn.fnameescape(tab.cwd) } })

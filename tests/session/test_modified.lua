@@ -144,6 +144,16 @@ T["save modified"]["changes are reflected in unnamed buffer text before restorat
   match(child.get_buftext({ uuid = uuid }), "asdf\nghij")
 end
 
+T["save modified"]["contents of a modified placeholder scratch are preserved"] = function()
+  -- The scratch left behind by a session reset is indistinguishable from a
+  -- regular unnamed buffer: contents put into it must survive a reload
+  child.mod("core.layout").close_everything()
+  child.type_keys("ipasted content<Esc>")
+  reload({ modified = true })
+  none(child.filter_log({ level = "error" }))
+  match(child.get_buftext(), "pasted content")
+end
+
 T["save modified"]["unnamed in active window"] = function()
   setup_unnamed_mod()
   reload({ modified = true })

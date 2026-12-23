@@ -28,6 +28,25 @@ T["Returns nested structure"] = function()
   }, ret)
 end
 
+T["close_everything abandons a modified buffer with 'nohidden'"] = function()
+  child.o.hidden = false
+  -- Modified, unnamed buffer in the only window: swapping it out without
+  -- force raises E37 when 'hidden' is unset
+  child.type_keys("iunsaved<Esc>")
+  layout.close_everything()
+  eq(#child.api.nvim_list_bufs(), 1)
+  eq(child.bo.modified, false)
+end
+
+T["placeholder buffers are promoted to regular ones when modified"] = function()
+  layout.close_everything()
+  eq(child.bo.buflisted, false)
+  eq(child.bo.bufhidden, "wipe")
+  child.type_keys("ipasted<Esc>")
+  eq(child.bo.buflisted, true)
+  eq(child.bo.bufhidden, "")
+end
+
 T["close_everything survives cascading buffer wipes"] = function()
   child.lua_func(function()
     -- Three listed buffers; wiping the first also wipes the last via autocmd

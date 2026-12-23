@@ -714,6 +714,31 @@ function M.set_winlayout(layout, scale_factor, buflist)
   return focused_winid
 end
 
+--- Mark an empty placeholder buffer for disposal once it is hidden.
+--- If the user modifies it before that, promote it to a regular buffer
+--- instead: it is indistinguishable from a normal unnamed buffer to them,
+--- so its contents must be included in snapshots like one (and modified
+--- `bufhidden=wipe` buffers would also refuse to be swapped out, E37).
+---@param bufnr? BufNr Buffer to mark. Defaults to the current one.
+function M.mark_disposable(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  vim.bo[bufnr].buflisted = false
+  vim.bo[bufnr].bufhidden = "wipe"
+  -- Not BufModifiedSet: it was removed in nvim 0.13 and its replacement
+  -- (OptionSet with pattern "modified") cannot be buffer-local
+  vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP" }, {
+    buffer = bufnr,
+    desc = "Finni: promote a modified placeholder buffer to a regular one",
+    callback = function()
+      if vim.bo[bufnr].modified then
+        vim.bo[bufnr].buflisted = true
+        vim.bo[bufnr].bufhidden = ""
+        return true -- remove this autocmd
+      end
+    end,
+  })
+end
+
 --- Ensure the active tabpage is a clean one.
 function M.open_clean_tab()
   -- Detect if we're already in a "clean" tab
@@ -722,8 +747,7 @@ function M.open_clean_tab()
     if vim.api.nvim_buf_get_name(0) == "" then
       local lines = vim.api.nvim_buf_get_lines(0, 0, 2, false)
       if #lines < 2 and lines[1] == "" then
-        vim.bo.buflisted = false
-        vim.bo.bufhidden = "wipe"
+        M.mark_disposable()
         return
       end
     end
@@ -740,7 +764,11 @@ function M.close_everything()
   end
 
   local scratch = vim.api.nvim_create_buf(false, true)
-  vim.bo[scratch].bufhidden = "wipe"
+  M.mark_disposable(scratch)
+  -- Unlike the buffer deletions below, the swap cannot force-abandon a
+  -- modified buffer and would raise E37 under 'nohidden'. Letting the
+  -- buffer hide is fine, it is force-deleted in the loop below anyway.
+  vim.bo.bufhidden = "hide"
   vim.api.nvim_win_set_buf(0, scratch)
   vim.bo[scratch].buftype = ""
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
