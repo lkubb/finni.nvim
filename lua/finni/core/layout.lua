@@ -742,8 +742,11 @@ function M.close_everything()
   vim.api.nvim_win_set_buf(0, scratch)
   vim.bo[scratch].buftype = ""
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
-    if bufnr ~= scratch then
-      vim.api.nvim_buf_delete(bufnr, { force = true })
+    -- Deleting a displayed buffer makes its window enter a replacement one,
+    -- firing autocmds (including our own deferred restoration handlers and
+    -- plugin cleanup ones), which can wipe other buffers in this snapshot.
+    if bufnr ~= scratch and vim.api.nvim_buf_is_valid(bufnr) then
+      pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
     end
   end
   vim.cmd.tabonly({ mods = { emsg_silent = true } })

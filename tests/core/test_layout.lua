@@ -28,6 +28,29 @@ T["Returns nested structure"] = function()
   }, ret)
 end
 
+T["close_everything survives cascading buffer wipes"] = function()
+  child.lua_func(function()
+    -- Three listed buffers; wiping the first also wipes the last via autocmd
+    -- (like plugin cleanup handlers or finni's own deferred restoration do),
+    -- invalidating an id in close_everything's pre-collected buffer list
+    local first = vim.fn.bufadd("cascade_first")
+    vim.bo[first].buflisted = true
+    local mid = vim.fn.bufadd("cascade_mid")
+    vim.bo[mid].buflisted = true
+    local last = vim.fn.bufadd("cascade_last")
+    vim.bo[last].buflisted = true
+    vim.api.nvim_create_autocmd("BufWipeout", {
+      buffer = first,
+      callback = function()
+        vim.api.nvim_buf_delete(last, { force = true })
+      end,
+    })
+  end)
+  layout.close_everything()
+  -- Only the replacement scratch buffer survives
+  eq(#child.api.nvim_list_bufs(), 1)
+end
+
 T["Compacts structure when buffers are skipped"] = function()
   layout.get_win_info = function(_tabnr, winid)
     -- dev note: It's faster to define `wins` in the mocked function than dumping the upval
