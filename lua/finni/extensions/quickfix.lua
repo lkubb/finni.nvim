@@ -10,14 +10,15 @@ M.on_save = function(_, buflist)
     ---@diagnostic disable-next-line: return-type-mismatch
     return ret
   end
-  local pos = vim.fn.getqflist({ nr = 0 }).nr ---@type integer
+  local pos = vim.fn.getqflist({ nr = 0 }).nr --[[@as integer]]
   for i = 1, cnt do
-    local qflist = vim.fn.getqflist({ nr = i, all = true })
+    -- The cast selects the what-dict overload return, which emmylua misses
+    local qflist = vim.fn.getqflist({ nr = i, all = 1 }) --[[@as vim.fn.getqflist.ret]]
+    ---@diagnostic disable-next-line: assign-type-mismatch
     ret[#ret + 1] = {
       idx = qflist.idx,
       title = qflist.title,
       context = qflist.context ~= "" and qflist.context or nil,
-      efm = qflist.efm,
       quickfixtextfunc = qflist.quickfixtextfunc ~= "" and qflist.quickfixtextfunc or nil,
       items = vim.tbl_map(function(item)
         return {
@@ -36,7 +37,7 @@ M.on_save = function(_, buflist)
           type = item.type ~= "" and item.type or nil,
           valid = item.valid ~= 1 and item.valid or nil,
         }
-      end, qflist.items),
+      end, qflist.items or {}),
     }
   end
   return { ret, pos }

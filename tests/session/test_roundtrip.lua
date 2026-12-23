@@ -24,7 +24,10 @@ local function hash_caches(state_dir)
   local hashes = {}
   for _, f in ipairs(vim.fn.glob(vim.fs.joinpath(state_dir, "modified_buffers", "*"), true, true)) do
     local fh = assert(io.open(f, "rb"))
-    hashes[vim.fn.fnamemodify(f, ":t")] = vim.fn.sha256(fh:read("*a"))
+    -- Undo caches are binary. On nvim <0.12, the Lua->VimL bridge turns
+    -- NUL-containing strings into Blobs, which sha256() rejects (E976) -
+    -- base64 first to keep it a plain string.
+    hashes[vim.fn.fnamemodify(f, ":t")] = vim.fn.sha256(vim.base64.encode(fh:read("*a")))
     fh:close()
   end
   return hashes

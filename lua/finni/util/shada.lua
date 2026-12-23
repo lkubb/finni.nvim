@@ -270,7 +270,7 @@ function Shada:add_change(file, line, col, timestamp)
 end
 
 --- Return a `vim.iter` iterator over the contained ShaDa entries.
----@return Iter shada_iter #
+---@return vim.Iter<Entry, nil> shada_iter #
 function Shada:iter()
   local i = 0
   local n = #self.entries
@@ -292,7 +292,7 @@ end
 ---   History entry type(s) to include, optional.
 ---   String alias (`cmd`) or raw type (0-4).
 ---   If unspecified, no additional filtering is performed.
----@return Iter filtered_entries #
+---@return vim.Iter<Entry, nil> filtered_entries #
 ---   An iterator over entries of the type(s) specified in `typ`/`hist_typ`
 function Shada:filter(typ, hist_typ)
   ---@type EntryType[]
@@ -302,7 +302,8 @@ function Shada:filter(typ, hist_typ)
     return vim.list_contains(raw_typs, v[1])
   end)
   if not hist_typ or not vim.list_contains(raw_typs, ENTRY_TYPE.history) then
-    return it
+    -- emmylua infers chained Iter methods as unions of unrelated Iter flavors
+    return it --[[@as vim.Iter<Entry, nil>]]
   end
   ---@type HistType[]
   local raw_hist_typs = ensure_raw_list(HIST_TYPE, hist_typ)
@@ -312,7 +313,7 @@ function Shada:filter(typ, hist_typ)
     end
     ---@cast v Entry.History
     return vim.list_contains(raw_hist_typs, v[4][1])
-  end)
+  end) --[[@as vim.Iter<Entry, nil>]]
 end
 
 --- Reduce contained ShaDa entries to specified types.
@@ -332,8 +333,7 @@ end
 --- Return information about the first header entry
 ---@return {time: integer, [any]: unknown}? rendered_header #
 function Shada:header()
-  ---@type Entry.Header
-  local header = self:filter(ENTRY_TYPE.header):next()
+  local header = self:filter(ENTRY_TYPE.header):next() --[[@as finni.util.shada.Entry.Header?]]
   ---@diagnostic disable-next-line: return-type-mismatch
   return header and vim.tbl_extend("error", { time = header[2] }, header[4]) or nil
 end
@@ -342,7 +342,7 @@ end
 ---@return {[string]: {time: integer, line: integer, col: integer, file: string}?} rendered_marks #
 function Shada:marks()
   return self:filter({ ENTRY_TYPE.global_mark, ENTRY_TYPE.local_mark }):fold({}, function(acc, mark)
-    ---@cast mark Entry.GlobalMark|Entry.LocalMark
+    ---@cast mark Entry.GlobalMark|Entry.LocalMark ---@diagnostic disable-line: cast-type-mismatch
     acc[string.char(mark[4].n or 34)] =
       { time = mark[2], line = mark[4].l or 1, col = mark[4].c or 0, file = mark[4].f }
     return acc

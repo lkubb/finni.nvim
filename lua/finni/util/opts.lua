@@ -5,11 +5,12 @@ local M = {}
 
 -- Option scopes are static, so cache them (this is called per option per buffer/window
 -- on every save and restore).
-local scope_cache = {} ---@type table<string, ("buf"|"win"|"global")?>
+local scope_cache = {} ---@type table<string, ("buf"|"win"|"global"|"tab")?>
 
---- Get the scope of an option. Note: Does not work for the only tabpage-scoped one (cmdheight).
+--- Get the scope of an option. Note: `tab` is only reported on nvim 0.13+,
+--- before that the only tabpage-scoped option (cmdheight) reports `global`.
 ---@param opt string Name of the option
----@return "buf"|"win"|"global" option_scope #
+---@return "buf"|"win"|"global"|"tab" option_scope #
 local function get_option_scope(opt)
   local scope = scope_cache[opt]
   if scope then

@@ -111,14 +111,15 @@ local function parse_loclists(winid, buflist)
   if cnt <= 0 then
     return
   end
-  local pos = vim.fn.getloclist(winid, { nr = 0 }).nr ---@type integer
+  local pos = vim.fn.getloclist(winid, { nr = 0 }).nr --[[@as integer]]
   for i = 1, cnt do
-    local loclist = vim.fn.getloclist(winid, { nr = i, all = 0 })
+    -- The cast selects the what-dict overload return, which emmylua misses
+    local loclist = vim.fn.getloclist(winid, { nr = i, all = 0 }) --[[@as vim.fn.getloclist.ret]]
+    ---@diagnostic disable-next-line: assign-type-mismatch
     ret[#ret + 1] = {
       idx = loclist.idx,
       title = loclist.title,
       context = loclist.context ~= "" and loclist.context or nil,
-      efm = loclist.efm,
       quickfixtextfunc = loclist.quickfixtextfunc ~= "" and loclist.quickfixtextfunc or nil,
       items = vim.tbl_map(function(item)
         return {
@@ -137,7 +138,7 @@ local function parse_loclists(winid, buflist)
           type = item.type ~= "" and item.type or nil,
           valid = item.valid ~= 1 and item.valid or nil,
         }
-      end, loclist.items),
+      end, loclist.items or {}),
     }
   end
   return { ret, pos }
@@ -358,10 +359,10 @@ local function set_winlayout(layout)
   else
     ---@cast layout WinLayoutBranch
     local winids = {}
-    local splitright = vim.opt.splitright
-    local splitbelow = vim.opt.splitbelow
-    vim.opt.splitright = true
-    vim.opt.splitbelow = true
+    local splitright = vim.o.splitright
+    local splitbelow = vim.o.splitbelow
+    vim.o.splitright = true
+    vim.o.splitbelow = true
     for i in ipairs(layout[2]) do
       if i > 1 then
         if typ == "row" then
@@ -372,8 +373,8 @@ local function set_winlayout(layout)
       end
       winids[#winids + 1] = vim.api.nvim_get_current_win()
     end
-    vim.opt.splitright = splitright
-    vim.opt.splitbelow = splitbelow
+    vim.o.splitright = splitright
+    vim.o.splitbelow = splitbelow
     for i, v in ipairs(layout[2]) do
       vim.api.nvim_set_current_win(winids[i])
       set_winlayout(v)
@@ -435,8 +436,9 @@ local function set_winlayout_data(layout, scale_factor, buflist)
     if vim.fn.has("nvim-0.13") == 1 then
       vim.api.nvim_win_resize(win.winid, width, height, {})
     else
-      vim.api.nvim_win_set_width(win.winid --[[@as integer]], width)
-      vim.api.nvim_win_set_height(win.winid --[[@as integer]], height)
+      -- Deprecated on 0.13+, which takes the nvim_win_resize branch above
+      vim.api.nvim_win_set_width(win.winid --[[@as integer]], width) ---@diagnostic disable-line: deprecated
+      vim.api.nvim_win_set_height(win.winid --[[@as integer]], height) ---@diagnostic disable-line: deprecated
     end
     util.try_log(function()
       ---@diagnostic disable-next-line: need-check-nil

@@ -755,7 +755,7 @@ function M.restore(snapshot, opts, snapshot_ctx)
 
   -- First, create an ordered list of all window IDs at this point, beginning with those in the visible tabpage.
   local restored_wins = vim.api.nvim_tabpage_list_wins(0)
-  local all_restored_wins ---@type Iter
+  local all_restored_wins ---@type vim.Iter<WinID, nil>
   if snapshot.tab_scoped then
     all_restored_wins = vim.iter(restored_wins) ---@diagnostic disable-line: redundant-parameter
   else

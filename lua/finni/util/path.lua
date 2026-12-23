@@ -5,11 +5,13 @@ local M = {}
 local uv = vim.uv or vim.loop
 local tohex = require("bit").tohex
 
----@type boolean
-M.is_windows = uv.os_uname().version:match("Windows")
+local uname = assert(uv.os_uname())
 
 ---@type boolean
-M.is_mac = uv.os_uname().sysname == "Darwin"
+M.is_windows = uname.version:match("Windows")
+
+---@type boolean
+M.is_mac = uname.sysname == "Darwin"
 
 ---@type string
 M.sep = M.is_windows and "\\" or "/"
@@ -236,7 +238,8 @@ function M.ls(dir, predicate, order_by)
     while entries do
       for _, entry in ipairs(entries) do
         local res, recurse = predicate(entry, dir_inner, depth)
-        if res then
+        -- emmylua cannot resolve the generic T here and assumes res is always nil
+        if res then ---@diagnostic disable-line: unnecessary-if
           ret[#ret + 1] = { M.join(dir_inner, entry.name), res }
         end
         if entry.type == "directory" and recurse then

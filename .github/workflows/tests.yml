@@ -55,7 +55,7 @@ jobs:
     permissions:
       contents: read
     env:
-      MISE_NEOVIM_VERSION: 0.12.2
+      MISE_NEOVIM_VERSION: 0.13.0
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -78,17 +78,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nvim_version: 0.10.0
-          - nvim_version: 0.11.7
-          - nvim_version: 0.12.2
-          - nvim_version: nightly
+          - nvim: neovim@0.10.0
+          - nvim: neovim@0.11.7
+          - nvim: neovim@0.12.7
+          - nvim: neovim@0.13.0
+          # aqua (the aliased default backend) cannot install nightly
+          - nvim: vfox:jdx/vfox-neovim@nightly
 
     name: Run tests
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-    env:
-      MISE_NEOVIM_VERSION: ${{ matrix.nvim_version }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -102,13 +102,15 @@ jobs:
           version: 2026.12.6
           # The cache does not key on the resolved neovim version, which would
           # pin `nightly` to whatever build was current when it was saved
-          cache: ${{ matrix.nvim_version != 'nightly' }}
+          cache: ${{ !contains(matrix.nvim, 'nightly') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run tests
+        env:
+          NVIM_TOOL: ${{ matrix.nvim }}
         run: |
-          mise run test
+          mise x "$NVIM_TOOL" -- mise run test
 
   update_docs:
     name: Update docs
@@ -117,7 +119,7 @@ jobs:
     permissions:
       contents: write  # push doc updates to the repository
     env:
-      MISE_NEOVIM_VERSION: 0.12.2
+      MISE_NEOVIM_VERSION: 0.13.0
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
